@@ -1,0 +1,9 @@
+node_modules/
+app/dist/
+app/renderer/
+server/config.php
+server/data/*.json
+server/data/*.gz
+server/media/
+server/emus/
+*.part

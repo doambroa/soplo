@@ -1,0 +1,303 @@
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw } from 'lucide-react';
+import GamePanel from './GamePanel';
+import { ControlsPage } from './Controls';
+import { Flag, shownRegion, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
+import { useGamepadNav } from './gamepad';
+
+const CONSOLES = [
+  { id: 'n64', name: 'Nintendo 64', blurb: 'Cartuchos de 64 bits' },
+  { id: 'gba', name: 'Game Boy Advance', blurb: 'Y los de Game Boy y Game Boy Color' },
+  { id: 'mame', name: 'MAME', blurb: 'Recreativas' },
+];
+
+function Titlebar({ info }) {
+  return (
+    <header className="titlebar">
+      <div className="tbar-logo"><Gamepad2 size={15} className="tbar-icon" /><span className="tbar-name">Soplo</span></div>
+      <div className="tbar-info">{info}</div>
+      <div className="tbar-ctrls">
+        <button className="tbar-btn" onClick={() => window.soplo.win.min()} aria-label="Minimizar"><Minus size={14} /></button>
+        <button className="tbar-btn" onClick={() => window.soplo.win.max()} aria-label="Maximizar"><Square size={12} /></button>
+        <button className="tbar-btn tbar-close" onClick={() => window.soplo.win.close()} aria-label="Cerrar"><X size={15} /></button>
+      </div>
+    </header>
+  );
+}
+
+function Login({ settings, onDone }) {
+  const [user, setUser] = useState(''); const [pass, setPass] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [server, setServer] = useState(settings.server); const [showServer, setShowServer] = useState(false);
+  const go = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      if (server !== settings.server) await window.soplo.settings.set({ server });
+      onDone(await window.soplo.auth.login({ user, pass }));
+    } catch (e2) { setErr(e2.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    setBusy(false);
+  };
+  return (
+    <div className="gate">
+      <form className="gate-card" onSubmit={go}>
+        <h1>Soplo</h1>
+        <p>Entra con tu cuenta de GameVault</p>
+        <div className="field"><label htmlFor="u">Usuario</label><input id="u" className="input" value={user} onChange={e => setUser(e.target.value)} autoFocus autoComplete="username" /></div>
+        <div className="field"><label htmlFor="p">Contraseña</label><input id="p" type="password" className="input" value={pass} onChange={e => setPass(e.target.value)} autoComplete="current-password" /></div>
+        {showServer && <div className="field"><label htmlFor="s">Servidor</label><input id="s" className="input" value={server} onChange={e => setServer(e.target.value)} /></div>}
+        {err && <p className="error">{err}</p>}
+        <button className="btn btn-primary btn-lg" disabled={busy || !user || !pass}>{busy ? <Loader2 size={16} className="spin" /> : null} Entrar</button>
+        {!showServer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowServer(true)}>Cambiar de servidor</button>}
+      </form>
+    </div>
+  );
+}
+
+function Cart({ sys, game, server, local, progress, selected, onOpen }) {
+  const v = defaultVersion(game);
+  const have = game.versions.some(x => local[`${sys}/${x.id}`]);
+  const prog = game.versions.map(x => progress[`${sys}/${x.id}`]).find(p => p && !p.done && !p.error);
+  const [imgOk, setImgOk] = useState(true);
+  const h = hue(game.title);
+  const sysTag = game._sys && game._sys !== sys ? game._sys.toUpperCase() : null;
+  return (
+    <button className={`cart ${have ? '' : 'off'} ${selected ? 'sel' : ''}`} onClick={() => onOpen(game)} data-nav title={game.title}>
+      <span className="cart-body">
+        <span className="cart-label" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>
+          {game.media?.box && imgOk ? <img src={mediaUrl(server, game._sys || sys, game.id, 'box')} alt="" loading="lazy" onError={() => setImgOk(false)} /> : <span className="ph">{game.title}</span>}
+          {!have && !prog && <span className="dl-ico"><Download size={13} /></span>}
+          {prog && <span className="prog"><i style={{ width: `${prog.total ? (prog.got / prog.total) * 100 : 5}%` }} /></span>}
+        </span>
+        <span className="cart-foot">
+          <span className="flags">{[...new Set(game.versions.map(shownRegion))].slice(0, 3).map(r => <Flag key={r} r={r} h={9} />)}{game.versions.length > 1 && <span>×{game.versions.length}</span>}</span>
+          <span>{sysTag ? <span className="badge">{sysTag}</span> : game.year || ''}</span>
+        </span>
+      </span>
+      <span className="cart-title">{game.title}</span>
+    </button>
+  );
+}
+
+function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen }) {
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(120);
+  const showGB = settings.showGB; const only = settings.onlyDownloaded; const view = settings.view;
+  const all = useMemo(() => {
+    let g = (catalog.systems[sys] || []).map(x => ({ ...x, _sys: sys }));
+    if (sys === 'gba' && showGB) {
+      g = g.concat((catalog.systems.gb || []).map(x => ({ ...x, _sys: 'gb' })), (catalog.systems.gbc || []).map(x => ({ ...x, _sys: 'gbc' })));
+      g.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    }
+    return g;
+  }, [catalog, sys, showGB]);
+  const list = useMemo(() => {
+    const nq = normSearch(q);
+    return all.filter(g => (!only || g.versions.some(v => local[`${g._sys}/${v.id}`])) && (!nq || normSearch(g.title).includes(nq) || g.versions.some(v => v.mame && v.mame.includes(nq))));
+  }, [all, q, only, local]);
+  useEffect(() => { setLimit(120); }, [sys, q, only, showGB]);
+  const nLocal = all.filter(g => g.versions.some(v => local[`${g._sys}/${v.id}`])).length;
+  const name = CONSOLES.find(c => c.id === sys).name;
+  const set = (p) => window.soplo.settings.set(p).then(setSettings);
+  const onScroll = (e) => { const el = e.target; if (el.scrollTop + el.clientHeight > el.scrollHeight - 800) setLimit(l => l + 120); };
+  useEffect(() => { const m = document.querySelector('.main'); m && m.addEventListener('scroll', onScroll); return () => m && m.removeEventListener('scroll', onScroll); }, []);
+  return (
+    <div className="page">
+      <div className="page-header">
+        <div><h1 className="page-title">{name}</h1><p className="page-sub">{all.length.toLocaleString('es-ES')} juegos · {nLocal} descargados{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
+        <div className="page-actions">
+          {sys === 'gba' && <label className="check"><input type="checkbox" checked={showGB} onChange={e => set({ showGB: e.target.checked })} /> Mostrar juegos de GB</label>}
+          <label className="search"><Search size={14} /><input placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" /></label>
+          <div className="seg">
+            <button className={`seg-btn ${!only ? 'on' : ''}`} onClick={() => set({ onlyDownloaded: false })}>Todos</button>
+            <button className={`seg-btn ${only ? 'on' : ''}`} onClick={() => set({ onlyDownloaded: true })}>Descargados</button>
+          </div>
+          <div className="seg">
+            <button className={`seg-btn ${view !== 'list' ? 'on' : ''}`} onClick={() => set({ view: 'grid' })} aria-label="Cartuchos"><LayoutGrid size={14} /></button>
+            <button className={`seg-btn ${view === 'list' ? 'on' : ''}`} onClick={() => set({ view: 'list' })} aria-label="Lista"><List size={14} /></button>
+          </div>
+        </div>
+      </div>
+      {list.length === 0 && <div className="empty">{only ? 'Aún no has descargado ninguno. Pulsa un juego en gris para bajarlo.' : 'No hay juegos con ese nombre.'}</div>}
+      {view === 'list' ? (
+        <div className="list">
+          {list.slice(0, limit).map(g => {
+            const have = g.versions.some(v => local[`${g._sys}/${v.id}`]);
+            return (
+              <button key={g._sys + g.id} className={`list-row ${have ? '' : 'off'}`} onClick={() => onOpen(g)} data-nav>
+                {g.media?.box ? <img src={mediaUrl(settings.server, g._sys, g.id, 'box')} alt="" loading="lazy" style={have ? null : { filter: 'grayscale(1)', opacity: .5 }} /> : <span />}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.title} {g._sys !== sys && <span className="badge">{g._sys.toUpperCase()}</span>}</span>
+                <span style={{ display: 'flex', gap: 5 }}>{[...new Set(g.versions.map(shownRegion))].map(r => <Flag key={r} r={r} />)}</span>
+                <span className="muted">{have ? 'Descargado' : fmtSize(defaultVersion(g).size)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="carts">
+          {list.slice(0, limit).map(g => <Cart key={g._sys + g.id} sys={g._sys} game={g} server={settings.server} local={local} progress={progress} selected={selected && selected.game.id === g.id && selected.sys === g._sys} onOpen={(x) => onOpen(x, x._sys)} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HomePage({ catalog, settings, local, progress, onSystem, onOpen }) {
+  const [hist, setHist] = useState([]);
+  useEffect(() => { window.soplo.game.history().then(setHist); }, []);
+  const recent = [];
+  for (const h of hist) {
+    if (recent.some(r => r.sys === h.sys && r.game.id === h.game)) continue;
+    const g = (catalog.systems[h.sys] || []).find(x => x.id === h.game);
+    if (g) recent.push({ sys: h.sys, game: { ...g, _sys: h.sys }, at: h.end });
+    if (recent.length >= 10) break;
+  }
+  const count = (id) => (catalog.systems[id] || []).length + (id === 'gba' ? (catalog.systems.gb || []).length + (catalog.systems.gbc || []).length : 0);
+  const sample = (id) => (catalog.systems[id] || []).filter(g => g.media?.box).filter((g, i, a) => i % Math.max(1, Math.floor(a.length / 5)) === 0).slice(0, 5);
+  return (
+    <div className="page">
+      <div className="page-header"><div><h1 className="page-title">Consolas</h1><p className="page-sub">Elige una consola para ver su catálogo. Lo que está en gris se descarga al pulsarlo.</p></div></div>
+      <div className="consoles">
+        {CONSOLES.map(c => (
+          <button key={c.id} className="console-card" onClick={() => onSystem(c.id)} data-nav>
+            <span className="cc-art">{sample(c.id).map(g => <img key={g.id} src={mediaUrl(settings.server, c.id, g.id, 'box')} alt="" />)}</span>
+            <h3>{c.name}</h3>
+            <p>{count(c.id).toLocaleString('es-ES')} juegos · {c.blurb}</p>
+          </button>
+        ))}
+      </div>
+      {recent.length > 0 && (<>
+        <h2 className="section-title">Seguir jugando</h2>
+        <div className="recent">{recent.map(r => <Cart key={r.sys + r.game.id} sys={r.sys} game={r.game} server={settings.server} local={local} progress={progress} onOpen={(g) => onOpen(g, r.sys)} />)}</div>
+      </>)}
+    </div>
+  );
+}
+
+function SettingsPage({ settings, setSettings, emuStatus, onLogout, onToast }) {
+  const [server, setServer] = useState(settings.server);
+  return (
+    <div className="page">
+      <div className="page-header"><div><h1 className="page-title">Ajustes</h1><p className="page-sub">Soplo {settings.version}</p></div></div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card">
+          <span className="label">Cuenta</span>
+          <p>Has entrado como <b>{settings.user?.display || settings.user?.user}</b> (cuenta de GameVault).</p>
+          <div><button className="btn btn-secondary btn-md" onClick={onLogout}><LogOut size={14} /> Salir</button></div>
+        </div>
+        <div className="card">
+          <span className="label">Servidor</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="input" value={server} onChange={e => setServer(e.target.value)} aria-label="Dirección del servidor" />
+            <button className="btn btn-secondary btn-md" onClick={() => window.soplo.settings.set({ server }).then(s => { setSettings(s); onToast('Servidor guardado'); })}>Guardar</button>
+          </div>
+          <p className="muted">Desde casa también vale <span className="kbd">http://localhost/soplo/api.php</span>.</p>
+        </div>
+        <div className="card">
+          <span className="label">Carpetas</span>
+          <p className="muted">ROMs descargadas: {settings.library}</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-secondary btn-md" onClick={() => window.soplo.settings.pickLibrary().then(setSettings)}><FolderOpen size={14} /> Cambiar carpeta de ROMs</button>
+            <button className="btn btn-secondary btn-md" onClick={() => window.soplo.settings.openFolder('library')}>Abrir ROMs</button>
+            <button className="btn btn-secondary btn-md" onClick={() => window.soplo.settings.openFolder('saves')}>Abrir partidas</button>
+          </div>
+        </div>
+        <div className="card">
+          <span className="label">Emuladores</span>
+          <p className="muted">Se bajan del servidor la primera vez que juegas a cada consola.</p>
+          {[['retroarch', 'RetroArch (N64, GBA, GB, GBC)'], ['mame', 'MAME 0.247']].map(([n, label]) => (
+            <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ flex: 1 }}>{label} — {emuStatus[n]?.installed ? 'instalado' : 'sin instalar'}</span>
+              <button className="btn btn-secondary btn-sm" onClick={() => window.soplo.emu.install(n).then(() => onToast('Emulador actualizado')).catch(e => onToast(e.message, true))}><RefreshCw size={13} /> {emuStatus[n]?.installed ? 'Reinstalar' : 'Instalar ya'}</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [settings, setSettings] = useState(null);
+  const [catalog, setCatalog] = useState(null);
+  const [error, setError] = useState('');
+  const [local, setLocal] = useState({});
+  const [progress, setProgress] = useState({});
+  const [page, setPage] = useState('home');
+  const [selected, setSelected] = useState(null);
+  const [prefs, setPrefs] = useState({});
+  const [toast, setToast] = useState(null);
+  const [emuStatus, setEmuStatus] = useState({});
+  const [emuProgress, setEmuProgress] = useState(null);
+  const [running, setRunning] = useState(false);
+  const mainRef = useRef(null);
+
+  const showToast = useCallback((msg, err) => { setToast({ msg: String(msg).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), err }); setTimeout(() => setToast(null), 4000); }, []);
+  useEffect(() => { window.soplo.settings.get().then(setSettings); window.soplo.emu.status().then(setEmuStatus); }, []);
+  const loadCatalog = useCallback(async (refresh) => {
+    setError('');
+    try { const r = await window.soplo.catalog.get({ refresh }); setCatalog(r.catalog); setLocal(r.local); if (r.offline) showToast('Sin conexión: ves la copia guardada', true); }
+    catch (e) { setError(String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); window.soplo.settings.get().then(setSettings); }
+  }, []);
+  useEffect(() => { if (settings?.loggedIn && !catalog) loadCatalog(); }, [settings?.loggedIn]);
+  useEffect(() => window.soplo.catalog.onUpdated(c => setCatalog(c)), []);
+  useEffect(() => window.soplo.rom.onProgress(p => {
+    setProgress(prev => ({ ...prev, [p.key]: p }));
+    if (p.done || p.error) { window.soplo.local.state().then(setLocal); if (p.error) showToast(p.error, true); }
+  }), []);
+  useEffect(() => window.soplo.emu.onProgress(p => { setEmuProgress(p); if (p.phase === 'done') window.soplo.emu.status().then(setEmuStatus); }), []);
+  useEffect(() => window.soplo.game.onExited(info => { setRunning(false); if (info.error) showToast(info.error, true); }), []);
+  useEffect(() => { window.soplo.prefs.games().then(setPrefs); }, [selected]);
+  useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [page]);
+  useGamepadNav({ onBack: () => (selected ? setSelected(null) : setPage('home')) });
+
+  if (!settings) return null;
+  const counts = catalog ? Object.fromEntries(CONSOLES.map(c => [c.id, (catalog.systems[c.id] || []).length])) : {};
+  const open = (game, sys) => setSelected({ game, sys: sys || game._sys || page.slice(4) });
+  const logout = async () => { setSettings(await window.soplo.auth.logout()); setCatalog(null); };
+
+  return (
+    <div className="shell">
+      <Titlebar info={settings.user ? `${settings.user.display || settings.user.user} · ${settings.server.replace(/^https?:\/\//, '').replace(/\/api\.php$/, '')}` : ''} />
+      {!settings.loggedIn ? <Login settings={settings} onDone={s => { setSettings(s); }} /> : (
+        <div className="body">
+          <nav className="sidebar" aria-label="Menú">
+            <div className="nav">
+              <button className={`nav-item ${page === 'home' ? 'active' : ''}`} onClick={() => setPage('home')} data-nav><Home size={15} /> Inicio</button>
+              <span className="nav-label">Consolas</span>
+              {CONSOLES.map(c => (
+                <button key={c.id} className={`nav-item ${page === 'sys:' + c.id ? 'active' : ''}`} onClick={() => setPage('sys:' + c.id)} data-nav>
+                  {c.name}<span className="nav-count">{counts[c.id] ? counts[c.id].toLocaleString('es-ES') : ''}</span>
+                </button>
+              ))}
+              <span className="nav-label">Soplo</span>
+              <button className={`nav-item ${page === 'controls' ? 'active' : ''}`} onClick={() => setPage('controls')} data-nav><Gamepad2 size={15} /> Controles</button>
+              <button className={`nav-item ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')} data-nav><Settings size={15} /> Ajustes</button>
+            </div>
+            <div className="sidebar-footer">
+              <button className="accbtn" onClick={() => setPage('settings')}>
+                <span className="avatar">{(settings.user?.display || settings.user?.user || '?').slice(0, 1).toUpperCase()}</span>
+                <span><b>{settings.user?.display || settings.user?.user}</b><small>Cuenta de GameVault</small></span>
+              </button>
+            </div>
+          </nav>
+          <main className="main" ref={mainRef}>
+            {error ? (
+              <div className="page"><div className="card"><p className="error">{error}</p><div><button className="btn btn-primary btn-md" onClick={() => loadCatalog(true)}><RefreshCw size={14} /> Reintentar</button></div></div></div>
+            ) : !catalog ? (
+              <div className="empty"><Loader2 className="spin" /> Cargando el catálogo…</div>
+            ) : page === 'home' ? <HomePage catalog={catalog} settings={settings} local={local} progress={progress} onSystem={id => setPage('sys:' + id)} onOpen={open} />
+              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} />
+                : page === 'controls' ? <ControlsPage />
+                  : <SettingsPage settings={settings} setSettings={setSettings} emuStatus={emuStatus} onLogout={logout} onToast={showToast} />}
+          </main>
+        </div>
+      )}
+      {selected && settings.loggedIn && (
+        <GamePanel key={selected.sys + selected.game.id} sys={selected.sys} game={selected.game} server={settings.server} local={local} progress={progress}
+          prefs={prefs} emuProgress={emuProgress} running={running} onToast={showToast} onLaunched={() => setRunning(true)}
+          onClose={() => setSelected(null)} />
+      )}
+      {toast && <div className={`toast ${toast.err ? 'err' : ''}`} role="status">{toast.msg}</div>}
+    </div>
+  );
+}

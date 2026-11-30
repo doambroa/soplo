@@ -1,0 +1,62 @@
+import React from 'react';
+
+// Banderas dibujadas (sin emoji, para que se vean igual en todas partes)
+export function Flag({ r, h = 12 }) {
+  const w = Math.round(h * 1.47);
+  const p = { width: w, height: h, viewBox: '0 0 22 15', className: 'flag', 'aria-hidden': true };
+  if (r === 'EUR') return <svg {...p}><rect width="22" height="15" rx="2" fill="#1e3a8a" /><circle cx="11" cy="7.5" r="4" fill="none" stroke="#facc15" strokeWidth="1.6" strokeDasharray="1 1.1" /></svg>;
+  if (r === 'USA') return <svg {...p}><rect width="22" height="15" rx="2" fill="#b91c1c" /><rect y="2.2" width="22" height="2.1" fill="#fff" /><rect y="6.4" width="22" height="2.1" fill="#fff" /><rect y="10.6" width="22" height="2.1" fill="#fff" /><rect width="10" height="8.5" fill="#1e3a8a" /></svg>;
+  if (r === 'S') return <svg {...p}><rect width="22" height="15" rx="2" fill="#c60b1e" /><rect y="3.75" width="22" height="7.5" fill="#ffc400" /></svg>;
+  if (r === 'JPN') return <svg {...p}><rect width="22" height="15" rx="2" fill="#f4f4f4" /><circle cx="11" cy="7.5" r="4" fill="#bc002d" /></svg>;
+  return <svg {...p}><rect width="22" height="15" rx="2" fill="#4a4a6a" /><text x="11" y="11" fontSize="9" textAnchor="middle" fill="#fff">?</text></svg>;
+}
+export const REGION_NAME = { EUR: 'EUR', S: 'S', USA: 'USA', JPN: 'JPN', '?': '¿?' };
+
+// Lado del selector de región: la «S» (España) cuenta como Europa, pero se muestra como S
+export const sideOf = (r) => (r === 'S' ? 'EUR' : r);
+export function sidesOf(game) {
+  const order = ['EUR', 'USA', 'JPN', '?'];
+  const s = new Set(game.versions.flatMap(v => v.regions.map(sideOf)));
+  return order.filter(x => s.has(x));
+}
+export function versionsIn(game, side) {
+  const bad = /Beta|Proto|Demo|Sample|Hack|Pirate|Unl|Kiosk|Aftermarket/i;
+  const vs = game.versions.filter(v => v.regions.some(r => sideOf(r) === side));
+  const revn = (v) => (v.rev ? (/^\d+$/.test(v.rev) ? +v.rev : v.rev.charCodeAt(0) - 64) : 0);
+  // la más común: verificada, sin rarezas, en castellano si la hay, y la última revisión
+  return [...vs].sort((a, b) =>
+    (b.verified - a.verified) || ((!b.tags.some(t => bad.test(t))) - (!a.tags.some(t => bad.test(t)))) ||
+    ((b.regions.includes('S')) - (a.regions.includes('S'))) || (revn(b) - revn(a)) || (game.versions.indexOf(a) - game.versions.indexOf(b)));
+}
+export const defaultSide = (game) => sidesOf(game)[0];
+export function defaultVersion(game, side) { return versionsIn(game, side || defaultSide(game))[0] || game.versions[0]; }
+// Región que se enseña de una versión (S antes que EUR)
+export const shownRegion = (v) => (v.regions.includes('S') ? 'S' : v.regions[0]);
+
+export function versionLabel(v, sys) {
+  if (sys === 'mame') {
+    const m = v.name.match(/\(([^)]*)\)\s*$/);
+    return { main: v.mame, sub: m ? m[1] : (v.parent ? 'Original' : '') };
+  }
+  const bits = [];
+  if (v.rev) bits.push(/^\d/.test(v.rev) && v.rev.includes('.') ? 'v' + v.rev : 'Rev ' + v.rev);
+  else bits.push('v1.0');
+  for (const t of v.tags) bits.push(t);
+  if (!v.verified) bits.push('sin verificar');
+  return { main: bits.join(' · '), sub: (v.langs ? v.langs.replace(/,/g, ', ') : '') || v.name };
+}
+export const fmtSize = (b) => (!b ? '' : b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB');
+export function fmtWhen(iso) {
+  const d = new Date(iso); const now = new Date();
+  const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'hoy ' + hm;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'ayer ' + hm;
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' + hm;
+}
+export function mediaUrl(server, sys, id, kind) {
+  try { const u = new URL(server); u.search = ''; u.pathname = u.pathname.replace(/[^/]*$/, '') + `media/${sys}/${encodeURIComponent(id)}.${kind}.webp`; return u.toString(); }
+  catch (e) { return null; }
+}
+export function hue(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+export const normSearch = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

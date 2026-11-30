@@ -1,0 +1,74 @@
+{
+  "name": "soplo",
+  "version": "1.0.0",
+  "description": "Soplo — tu colección de ROMs: elige, descarga y juega",
+  "author": {
+    "name": "Daniel"
+  },
+  "license": "Unlicense",
+  "main": "electron/main.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "node scripts/build.js && electron .",
+    "pack-win": "node scripts/build.js && node scripts/pack-win-nowine.js",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "extract-zip": "^2.0.1"
+  },
+  "devDependencies": {
+    "electron": "^29.4.6",
+    "electron-builder": "^24.13.3",
+    "esbuild": "^0.21.5",
+    "lucide-react": "^0.383.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "resedit": "^1.7.2"
+  },
+  "build": {
+    "appId": "es.anaydaniboda.soplo",
+    "productName": "Soplo",
+    "asar": true,
+    "directories": {
+      "output": "dist",
+      "buildResources": "buildres"
+    },
+    "files": [
+      "renderer/**/*",
+      "electron/**/*",
+      "buildres/icon.png",
+      "package.json",
+      "!**/*.map"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "buildres/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Soplo",
+      "installerIcon": "buildres/icon.ico",
+      "uninstallerIcon": "buildres/icon.ico",
+      "artifactName": "Soplo-Setup-${version}.${ext}",
+      "language": "1034",
+      "menuCategory": "Soplo",
+      "include": "buildres/installer.nsh",
+      "installerLanguages": [
+        "es_ES"
+      ]
+    },
+    "publish": []
+  }
+}

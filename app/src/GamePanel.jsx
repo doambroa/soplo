@@ -1,0 +1,173 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, Download, Play, Trash2, Gamepad2, Maximize, AppWindow, Loader2, Info } from 'lucide-react';
+import { Flag, REGION_NAME, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl } from './lib';
+import { GameControlsModal } from './Controls';
+
+export default function GamePanel({ sys, game, server, local, progress, prefs, emuProgress, running, onClose, onToast, onLaunched }) {
+  const key = `${sys}/${game.id}`;
+  const sides = sidesOf(game);
+  const pref = prefs[key] || {};
+  const [side, setSide] = useState(pref.side && sides.includes(pref.side) ? pref.side : defaultSide(game));
+  const list = useMemo(() => versionsIn(game, side), [game, side]);
+  const [vid, setVid] = useState(() => {
+    const v = pref.versionId && game.versions.find(x => x.id === pref.versionId);
+    return v && list.includes(v) ? v.id : defaultVersion(game, side).id;
+  });
+  const version = game.versions.find(v => v.id === vid) || list[0] || game.versions[0];
+  const [mode, setMode] = useState(pref.mode || 'full');
+  const [saves, setSaves] = useState([]);
+  const [save, setSave] = useState('auto');
+  const [ctl, setCtl] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const vkey = `${sys}/${version.id}`;
+  const isLocal = !!local[vkey];
+  const prog = progress[vkey];
+
+  const remember = (patch) => window.soplo.prefs.game({ key, patch });
+  const pickSide = (s) => { setSide(s); const v = defaultVersion(game, s); setVid(v.id); remember({ side: s, versionId: v.id }); };
+  const pickVersion = (v) => { setVid(v.id); remember({ versionId: v.id }); };
+  const pickMode = (m) => { setMode(m); remember({ mode: m }); };
+
+  const loadSaves = () => window.soplo.game.saves({ sys, game, version }).then(s => {
+    setSaves(s); setSave(s.some(x => x.id === 'auto') ? 'auto' : s.length && !s[0].old ? s[0].id : 'none');
+  });
+  useEffect(() => { loadSaves(); }, [vid]);
+  useEffect(() => window.soplo.game.onExited(() => loadSaves()), [vid]);
+  useEffect(() => { const h = (e) => { if (e.key === 'Escape' && !ctl) onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [ctl]);
+
+  const download = async () => {
+    try { await window.soplo.rom.download({ sys, version }); onToast(`${game.title} descargado`); }
+    catch (e) { onToast(e.message, true); }
+  };
+  const play = async () => {
+    setBusy(true);
+    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save }); onLaunched && onLaunched(); }
+    catch (e) { onToast(e.message, true); }
+    setBusy(false);
+  };
+  const remove = async () => { await window.soplo.rom.remove({ sys, versionId: version.id }); onToast('Copia local borrada (las partidas se conservan)'); };
+
+  // en el lado europeo, si la versión es española se ve «S» con su bandera
+  const shownSide = (s) => (s !== 'EUR' ? s : shownRegion(s === side ? version : defaultVersion(game, s)));
+  const notes = version.notes || [];
+  const showSides = sides.length > 1;
+  const twoSides = sides.length === 2;
+  const box = game.media?.box ? mediaUrl(server, sys, game.id, 'box') : null;
+  const snap = game.media?.snap ? mediaUrl(server, sys, game.id, 'snap') : null;
+  const meta = [game.dev, game.year, game.players && `${game.players} jugador${game.players === '1' ? '' : 'es'}`, game.genre].filter(Boolean).join(' · ');
+  const emuP = emuProgress && emuProgress.phase !== 'done' ? emuProgress : null;
+
+  return (
+    <>
+      <div className="jp-overlay" onClick={onClose} />
+      <aside className="jp-panel" aria-label={game.title}>
+        <div className="jp-header">
+          <span className="muted">{sys.toUpperCase()}</span>
+          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
+        </div>
+        <div className="jp-body">
+          <div className="jp-hero">
+            {snap && <img className="snap" src={snap} alt="" />}
+            {box && <img className="box" src={box} alt="" />}
+          </div>
+          <div className="jp-sec">
+            <h2 className="jp-title">{game.title}</h2>
+            {meta && <p className="jp-meta">{meta}</p>}
+            {game.desc && <p className="jp-desc">{game.desc.text}<small>Fuente: <a href={game.desc.src} target="_blank" rel="noreferrer">Wikipedia{game.desc.lang === 'en' ? ' (en inglés)' : ''}</a></small></p>}
+          </div>
+
+          <div className="jp-sec">
+            <span className="label">Región</span>
+            {!showSides && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 13 }}><Flag r={shownRegion(version)} /> {REGION_NAME[shownRegion(version)]}</span>}
+            {showSides && twoSides && (
+              <div className="region-toggle">
+                <button className={`side ${side === sides[0] ? 'on' : ''}`} onClick={() => pickSide(sides[0])}><Flag r={shownSide(sides[0])} /> {REGION_NAME[shownSide(sides[0])]}</button>
+                <button className={`switch ${side === sides[1] ? 'right' : ''}`} aria-label={`Cambiar a ${side === sides[0] ? sides[1] : sides[0]}`} onClick={() => pickSide(side === sides[0] ? sides[1] : sides[0])}><span /></button>
+                <button className={`side ${side === sides[1] ? 'on' : ''}`} onClick={() => pickSide(sides[1])}><Flag r={shownSide(sides[1])} /> {REGION_NAME[shownSide(sides[1])]}</button>
+              </div>
+            )}
+            {showSides && !twoSides && (
+              <div className="seg" style={{ maxWidth: 320 }}>
+                {sides.map(s => <button key={s} className={`seg-btn ${side === s ? 'on' : ''}`} onClick={() => pickSide(s)}><Flag r={shownSide(s)} /> {REGION_NAME[shownSide(s)]}</button>)}
+              </div>
+            )}
+          </div>
+
+          <div className="jp-sec">
+            <span className="label">Versión de la ROM</span>
+            <div className="chips">
+              {list.map(v => {
+                const l = versionLabel(v, sys); const here = !!local[`${sys}/${v.id}`];
+                return (
+                  <button key={v.id} className={`chip ${v.id === version.id ? 'on' : ''}`} onClick={() => pickVersion(v)} title={v.name}>
+                    <b><Flag r={shownRegion(v)} h={10} /> {l.main}{here ? ' ·  ✓' : ''}</b>{l.sub && <small>{l.sub}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {notes.length > 0 && (
+            <div className="jp-sec">
+              <span className="label">Particularidades</span>
+              <ul className="notes">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </div>
+          )}
+
+          <div className="jp-sec">
+            <span className="label">Partidas guardadas</span>
+            <div className="saves" role="radiogroup">
+              {saves.map(s => (
+                <label key={s.id} className={`save ${save === s.id ? 'on' : ''}`}>
+                  <input type="radio" name="save" checked={save === s.id} onChange={() => setSave(s.id)} />
+                  {s.thumb ? <img src={s.thumb} alt="" /> : null}
+                  <span>{s.id === 'auto' ? 'Continuar donde lo dejaste' : s.label}</span>
+                  <span className="when">{fmtWhen(s.at)}</span>
+                  {s.old && <button className="btn btn-ghost btn-sm" aria-label="Borrar esta sesión" onClick={(e) => { e.preventDefault(); window.soplo.game.deleteSave({ sys, game, version, save: s.id }).then(setSaves); }}><Trash2 size={13} /></button>}
+                </label>
+              ))}
+              <label className={`save ${save === 'none' ? 'on' : ''}`}>
+                <input type="radio" name="save" checked={save === 'none'} onChange={() => setSave('none')} />
+                <span>{saves.length ? 'Empezar sin cargar partida' : 'Todavía no hay partidas: empieza de cero'}</span>
+              </label>
+            </div>
+            {saves.length > 0 && <p className="muted">Las partidas del propio juego (las de la pila del cartucho) se cargan siempre.</p>}
+          </div>
+        </div>
+
+        <div className="jp-foot">
+          <div style={{ display: 'flex', gap: 8 }}>
+            <div className="seg" style={{ flex: 1 }}>
+              <button className={`seg-btn ${mode === 'full' ? 'on' : ''}`} onClick={() => pickMode('full')}><Maximize size={14} /> Pantalla completa</button>
+              <button className={`seg-btn ${mode === 'window' ? 'on' : ''}`} onClick={() => pickMode('window')}><AppWindow size={14} /> En ventana</button>
+            </div>
+            <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} disabled={sys === 'mame'} title={sys === 'mame' ? 'En MAME se configuran con Tab dentro del juego' : 'Controles de este juego'}><Gamepad2 size={15} /> Controles</button>
+          </div>
+          {mode === 'window' && <p className="muted">La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.</p>}
+          {prog && !prog.done && !prog.error ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="bar"><i style={{ width: `${prog.total ? Math.min(100, (prog.got / prog.total) * 100) : 5}%` }} /></div>
+              <span className="muted">Descargando… {fmtSize(prog.got)} de {fmtSize(prog.total)}</span>
+            </div>
+          ) : emuP ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="bar"><i style={{ width: `${emuP.total ? (emuP.got / emuP.total) * 100 : 100}%` }} /></div>
+              <span className="muted">{emuP.phase === 'extract' ? 'Preparando el emulador…' : `Bajando el emulador (solo la primera vez)… ${fmtSize(emuP.got)} de ${fmtSize(emuP.total)}`}</span>
+            </div>
+          ) : isLocal ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-primary btn-lg" style={{ flex: 1 }} onClick={play} disabled={busy || running} autoFocus>
+                {busy ? <Loader2 size={17} className="spin" /> : <Play size={17} fill="currentColor" />} {running ? 'Hay un juego abierto' : 'Jugar'}
+              </button>
+              <button className="btn btn-secondary btn-lg" onClick={remove} aria-label="Borrar la copia descargada" title="Borrar la copia descargada"><Trash2 size={16} /></button>
+            </div>
+          ) : (
+            <button className="btn btn-primary btn-lg" onClick={download} autoFocus><Download size={17} /> Descargar · {fmtSize(version.size)}</button>
+          )}
+          {!version.verified && sys !== 'mame' && <p className="muted" style={{ display: 'flex', gap: 6 }}><Info size={14} /> Esta ROM no coincide con ningún volcado original conocido: puede estar modificada.</p>}
+        </div>
+      </aside>
+      {ctl && <GameControlsModal sys={sys} game={game} onClose={() => setCtl(false)} />}
+    </>
+  );
+}

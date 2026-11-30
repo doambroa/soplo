@@ -1,0 +1,72 @@
+# Soplo
+
+Tu colección de ROMs con una interfaz propia: eliges consola, ves su catálogo en cartuchos, pulsas un juego y se descarga y se abre en su emulador. Lo que no está descargado sale en gris; lo descargado, en color.
+
+Por ahora: **Nintendo 64**, **Game Boy Advance** (con la opción «Mostrar juegos de GB» para Game Boy y Game Boy Color) y **MAME**.
+
+Usa las mismas cuentas que GameVault: entras con tu usuario y contraseña de GameVault.
+
+## Qué hace
+
+- **Catálogo por consola** con portadas, año, desarrolladora, género y una descripción corta.
+- **Ficha del juego** a la derecha (como en GameVault):
+  - **Región**: interruptor EUR ⇄ USA (o JPN si la hay). Por defecto, Europa. Las versiones españolas salen como **S** con su bandera.
+  - **Versión de la ROM**: si hay varias (revisiones, idiomas…), salen todas al lado para elegir. Por defecto, la europea más común (la última revisión, sin parches).
+  - **Particularidades** de cada versión, resumidas.
+  - **Partidas guardadas**: «Continuar donde lo dejaste», las ranuras que hayas guardado y el historial de sesiones anteriores, con miniatura.
+  - **Pantalla completa** (por defecto) o **En ventana**, que se puede estirar a tu gusto y Soplo recuerda su tamaño por juego.
+- **Controles**: generales por consola y, si quieres, distintos para cada juego. Mando (Xbox, PlayStation y mandos USB genéricos) y teclado.
+- Por la interfaz de Soplo también te puedes mover con el mando: cruceta o stick para moverte, A para pulsar, B para volver.
+
+### Atajos dentro del juego
+
+| Teclado | Mando (manteniendo Back / Select) | Qué hace |
+|---|---|---|
+| Esc | Start | Salir y volver a Soplo |
+| F2 / F4 | RB / LB | Guardar / cargar partida |
+| F6 / F7 | — | Ranura anterior / siguiente |
+| F11 | — | Pantalla completa |
+| F1 | Y | Menú del emulador |
+
+En MAME: Esc sale y Tab abre su menú (ahí se cambian los controles de cada recreativa).
+
+## Cómo está montado
+
+```
+app/      Aplicación de escritorio (Electron + React). Usa RetroArch para N64/GBA/GB/GBC y MAME 0.247 para recreativas.
+server/   API en PHP para el Apache de XAMPP: catálogo, descarga de ROMs (reanudable) y de los emuladores.
+tools/    Scripts que generan el catálogo a partir de las ROMs (una sola vez, o cuando añadas juegos).
+```
+
+- Los emuladores no van en el instalador: se bajan del servidor la primera vez que juegas a cada consola.
+- Las ROMs se identifican por su CRC con las listas No-Intro; si un fichero no coincide con ningún volcado original, la ficha lo avisa.
+- Portadas: [libretro-thumbnails](https://github.com/libretro-thumbnails). Descripciones: Wikipedia. Se descargan una vez y se sirven desde tu servidor.
+
+### Servidor
+
+1. Copia `server/` a `C:\xampp\htdocs\soplo\` junto con `data/catalog.json`, `media/` y `emus/`.
+2. Si tus ROMs no están en `G:/Videojuegos/Emuladores y roms`, copia `config.example.php` como `config.php` y cambia `roms_dir`.
+3. Las cuentas salen de `htdocs/gamevault` (y de Créditos Finales si está al lado).
+
+### Regenerar el catálogo
+
+```
+python3 tools/scan_roms.py          # lee las ROMs (en el PC)
+python3 tools/build_catalog.py ...  # las casa con No-Intro y MAME
+python3 tools/fetch_media.py ...    # portadas (solo las que falten)
+python3 tools/fetch_desc.py ...     # descripciones (solo las que falten)
+python3 tools/finalize.py ...       # junta todo en data/catalog.json
+```
+
+### Compilar la app
+
+```
+cd app
+npm install
+npm start          # modo desarrollo
+npm run pack-win   # instalador de Windows en app/dist (también desde Linux, sin wine)
+```
+
+## Licencia
+
+Dominio público ([Unlicense](LICENSE)). Haz con ello lo que quieras.

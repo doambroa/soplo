@@ -1,0 +1,123 @@
+import React, { useEffect, useState } from 'react';
+import { Gamepad2, Keyboard, Info, RotateCcw, X } from 'lucide-react';
+import B from '../electron/buttons.js';
+const { SYSTEMS, PAD, RESERVED_KEYS, keyFromCode, KEY_LABEL, controlGroup } = B;
+
+// Tabla para editar los botones de una consola. base = lo que se hereda (por defecto o general)
+export function ControlsEditor({ sys, value, base, onChange }) {
+  const [waiting, setWaiting] = useState(null);
+  const [warn, setWarn] = useState('');
+  const buttons = SYSTEMS[sys].buttons;
+  useEffect(() => {
+    if (!waiting) return;
+    const h = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.code === 'Escape') { setWaiting(null); return; }
+      const k = keyFromCode(e.code);
+      if (!k) { setWarn('Esa tecla no se puede usar'); return; }
+      if (RESERVED_KEYS[k]) { setWarn(`${KEY_LABEL(k)} está reservada: ${RESERVED_KEYS[k]}`); return; }
+      setWarn(''); onChange({ ...value, [waiting]: { ...(value[waiting] || {}), key: k } }); setWaiting(null);
+    };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, [waiting, value, onChange]);
+  return (
+    <div>
+      <table className="ctl-table">
+        <thead><tr><th>Botón</th><th><Gamepad2 size={13} style={{ verticalAlign: -2 }} /> Mando</th><th><Keyboard size={13} style={{ verticalAlign: -2 }} /> Teclado</th></tr></thead>
+        <tbody>
+          {buttons.map(b => {
+            const own = value[b.id] || {};
+            const pad = own.pad || (base[b.id] || {}).pad || b.pad;
+            const key = own.key || (base[b.id] || {}).key || b.key;
+            return (
+              <tr key={b.id}>
+                <td>{b.label}</td>
+                <td>
+                  <select className={own.pad ? 'changed' : ''} value={pad} aria-label={`Mando para ${b.label}`}
+                    onChange={e => onChange({ ...value, [b.id]: { ...own, pad: e.target.value } })}>
+                    {PAD.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </td>
+                <td>
+                  <button className={`keycap ${waiting === b.id ? 'wait' : ''} ${own.key ? 'changed' : ''}`} onClick={() => { setWarn(''); setWaiting(b.id); }}>
+                    {waiting === b.id ? 'Pulsa una tecla…' : KEY_LABEL(key)}
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {warn && <p className="error" style={{ marginTop: 8 }}>{warn}</p>}
+    </div>
+  );
+}
+
+const HOTKEYS = (
+  <div className="hint"><Info size={16} /><div>
+    Dentro del juego: <span className="kbd">Esc</span> sale · <span className="kbd">F2</span> guarda · <span className="kbd">F4</span> carga ·
+    <span className="kbd">F6</span>/<span className="kbd">F7</span> cambian de ranura · <span className="kbd">F11</span> pantalla completa · <span className="kbd">F1</span> menú.
+    Con mando, manteniendo <b>Back / Select</b>: <b>Start</b> sale · <b>RB</b> guarda · <b>LB</b> carga · <b>Y</b> menú.
+    Valen los mandos de Xbox, PlayStation y la mayoría de mandos USB (se reconocen solos).
+  </div></div>
+);
+
+// Página «Controles generales»
+export function ControlsPage() {
+  const [controls, setControls] = useState(null);
+  const [tab, setTab] = useState('n64');
+  useEffect(() => { window.soplo.controls.get().then(c => setControls({ general: {}, games: {}, ...c })); }, []);
+  if (!controls) return null;
+  const grp = controlGroup(tab);
+  const save = (val) => { const c = { ...controls, general: { ...controls.general, [grp]: val } }; setControls(c); window.soplo.controls.set(c); };
+  const perGame = Object.keys(controls.games || {}).filter(k => k.startsWith(tab + '/') && Object.keys(controls.games[k]).length).length;
+  return (
+    <div className="page">
+      <div className="page-header"><div><h1 className="page-title">Controles</h1><p className="page-sub">Los de cada consola. Cada juego puede cambiarlos desde su ficha.</p></div></div>
+      <div className="tabs seg" style={{ maxWidth: 520 }}>
+        {[['n64', 'Nintendo 64'], ['gba', 'Game Boy Advance'], ['gb', 'Game Boy / Color'], ['mame', 'MAME']].map(([id, n]) =>
+          <button key={id} className={`seg-btn ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>{n}</button>)}
+      </div>
+      <div className="card">
+        {tab === 'mame'
+          ? <div className="hint"><Info size={16} /><div>Los juegos de MAME se configuran dentro de MAME: pulsa <span className="kbd">Tab</span> durante la partida → <i>Input (this machine)</i> para ese juego o <i>Input (general)</i> para todos. MAME lo guarda solo. Para salir, <span className="kbd">Esc</span>.</div></div>
+          : <>
+            <ControlsEditor sys={tab} value={controls.general[grp] || {}} base={{}} onChange={save} />
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => save({})}><RotateCcw size={13} /> Volver a los de fábrica</button>
+              {perGame > 0 && <span className="muted">{perGame} juego{perGame > 1 ? 's tienen' : ' tiene'} controles propios.</span>}
+            </div>
+            {HOTKEYS}
+          </>}
+      </div>
+    </div>
+  );
+}
+
+// Ventana «Controles de este juego»
+export function GameControlsModal({ sys, game, onClose }) {
+  const [controls, setControls] = useState(null);
+  const key = `${sys}/${game.id}`;
+  useEffect(() => { window.soplo.controls.get().then(c => setControls({ general: {}, games: {}, ...c })); }, []);
+  if (!controls) return null;
+  const grp = controlGroup(sys);
+  const val = (controls.games || {})[key] || {};
+  const save = (v) => { const c = { ...controls, games: { ...controls.games, [key]: v } }; setControls(c); window.soplo.controls.set(c); };
+  return (
+    <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-label={`Controles de ${game.title}`}>
+        <div className="modal-head"><h3>Controles · {game.title}</h3><button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button></div>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p className="muted">Lo que cambies aquí solo vale para este juego. Lo marcado en azul es propio; lo demás viene de los controles generales de {SYSTEMS[sys].name}.</p>
+          <ControlsEditor sys={sys} value={val} base={controls.general[grp] || {}} onChange={save} />
+          {HOTKEYS}
+        </div>
+        <div className="modal-foot">
+          <button className="btn btn-secondary btn-md" onClick={() => save({})}><RotateCcw size={14} /> Usar los generales</button>
+          <button className="btn btn-primary btn-md" onClick={onClose}>Hecho</button>
+        </div>
+      </div>
+    </div>
+  );
+}
