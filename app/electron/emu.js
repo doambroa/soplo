@@ -84,7 +84,7 @@ function retroarchConfig(sys, gameKey, binds, opts) {
     config_save_on_exit: 'true', video_window_save_positions: 'true', video_windowed_fullscreen: 'true',
     video_fullscreen: opts.mode === 'window' ? 'false' : 'true', ui_menubar_enable: 'false', pause_nonactive: 'false',
     menu_driver: 'ozone', user_language: '3', menu_show_core_updater: 'false', menu_show_online_updater: 'false',
-    input_joypad_driver: 'sdl2', input_autodetect_enable: 'false', input_max_users: '4', all_users_control_menu: 'true',
+    input_joypad_driver: 'sdl2', input_autodetect_enable: 'true', input_max_users: '4', all_users_control_menu: 'true',
     check_firmware_before_loading: 'false', video_driver: c.video_driver || 'gl',
   });
   for (const h of OFF_HOTKEYS) { c[`input_${h}`] = 'nul'; c[`input_${h}_btn`] = 'nul'; c[`input_${h}_axis`] = 'nul'; }
@@ -95,6 +95,7 @@ function retroarchConfig(sys, gameKey, binds, opts) {
     input_enable_hotkey_btn: '4', input_exit_emulator_btn: '6', input_save_state_btn: '10', input_load_state_btn: '9', input_menu_toggle_btn: '3',
     quit_press_twice: 'false',
   });
+  // jugador 1: lo que no se asigna queda vacío (el mando usa su perfil para el resto; jugadores 2-4, perfil automático)
   for (const r of RETRO) for (const suf of ['', '_btn', '_axis']) c[`input_player1_${r}${suf}`] = 'nul';
   const def = SYSTEMS[sys].buttons;
   for (const b of def) {
@@ -234,4 +235,4 @@ async function launch(opts, { onProgress, onExit }) {
   return { ok: true };
 }
 
-module.exports = { status, install, launch, listSaves, deleteSave };
+module.exports = { status, install, launch, listSaves, deleteSave, _retroarchConfig: retroarchConfig };
