@@ -2,7 +2,7 @@
 
 Tu colección de ROMs con una interfaz propia: eliges consola, ves su catálogo en cartuchos, pulsas un juego y se descarga y se abre en su emulador. Lo que no está descargado sale en gris; lo descargado, en color.
 
-Por ahora: **Nintendo 64**, **Game Boy Advance** (con la opción «Mostrar juegos de GB» para Game Boy y Game Boy Color), **NES**, **Master System**, **Game Gear**, **Mega Drive** y **MAME**. Las ROMs pueden estar sueltas o en .zip/.7z: se identifican sin descomprimir y la app las descomprime al bajarlas.
+Por ahora: **Nintendo 64**, **Game Boy Advance** (con la opción «Mostrar juegos de GB» para Game Boy y Game Boy Color), **NES**, **Super Nintendo**, **Master System**, **Game Gear**, **Mega Drive** y **MAME**. Las ROMs pueden estar sueltas o en .zip/.7z, también en sets «GoodMerged» (un 7z por juego con todas sus versiones dentro): se identifican sin descomprimir, la app baja solo el 7z de ese juego y saca la versión elegida.
 
 Usa las mismas cuentas que GameVault: entras con tu usuario y contraseña de GameVault.
 

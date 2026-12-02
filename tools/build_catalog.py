@@ -70,7 +70,7 @@ def norm(t):
 def rev_of(name, hdr_rev):
     m = re.search(r'\(Rev (\w+)\)', name)
     if m: return m.group(1)
-    m = re.search(r'\(v(\d[\d.]*)\)', name)
+    m = re.search(r'\(v(\d[\d.]*)\)', name, re.I)
     if m: return m.group(1)
     return None
 def clean_filename_title(fn):
@@ -83,7 +83,9 @@ def clean_filename_title(fn):
 scan = json.load(open(SCAN))
 SYSNAME = {'n64': 'Nintendo - Nintendo 64', 'gba': 'Nintendo - Game Boy Advance', 'gb': 'Nintendo - Game Boy', 'gbc': 'Nintendo - Game Boy Color',
            'nes': 'Nintendo - Nintendo Entertainment System', 'sms': 'Sega - Master System - Mark III', 'gg': 'Sega - Game Gear',
-           'md': 'Sega - Mega Drive - Genesis'}
+           'md': 'Sega - Mega Drive - Genesis', 'snes': 'Nintendo - Super Nintendo Entertainment System'}
+# Marcas de GoodTools que no queremos: malos volcados, hacks, traducciones, arreglos, piratas, sobrevolcados…
+GOOD_JUNK = re.compile(r'\[(b|h|t|T|f|o|p|x|cr|tr|hI|BF)[^\]]*\]|\((Hack|PD|Unl)\)|Hack\)', re.I)
 catalog = {'version': 1, 'systems': {}}
 for sid, sysname in SYSNAME.items():
     nointro = {}
@@ -97,12 +99,13 @@ for sid, sysname in SYSNAME.items():
     groups = {}
     for rel, e in scan.items():
         if e['sys'] != sid: continue
-        if 'crc' not in e: continue
+        if 'crc' not in e or e.get('container'): continue
         fn = os.path.basename(e.get('member') or rel)
         g = nointro.get(e['crc']) or nointro.get(e.get('crc2', ''))
         if g:
             name = g['name']; title = base_title(name); regs = regions_from_tags(name); verified = True
         else:
+            if GOOD_JUNK.search(fn): continue                    # sin parches: fuera hacks, traducciones y malos volcados
             name = os.path.splitext(fn)[0]; verified = False
             ct = base_title(clean_filename_title(fn)); title = known.get(norm(ct), ct)
             regs = regions_from_filename(fn)
@@ -116,11 +119,13 @@ for sid, sysname in SYSNAME.items():
         langs = re.findall(r'\(((?:[A-Z][a-z](?:-[A-Z][a-z])?,?)+)\)', name)
         tags = re.findall(r'\(([^)]*)\)', name)
         extra = [t for t in tags[1:] if not re.match(r'^((?:[A-Z][a-z](?:-[A-Z][a-z])?,?)+|Rev \w+|v[\d.]+)$', t)]
-        v = {'file': rel.replace('\\', '/'), 'size': e['size'], 'crc': e['crc'], 'name': name, 'regions': regs,
+        v = {'file': (e.get('file') or rel).replace('\\', '/'), 'size': e['size'], 'crc': e['crc'], 'name': name, 'regions': regs,
              'rev': rev_of(name, e.get('rev')), 'langs': langs[0] if langs else None, 'tags': extra, 'verified': verified,
              'fmt': e.get('fmt')}
         if e.get('arc'): v.update(arc=e['arc'], member=e['member'], usize=e.get('usize'))
         key = norm(title)
+        if e.get('file'):   # set «GoodMerged»: todo lo que va en el mismo 7z es el mismo juego (también la versión japonesa)
+            key = norm(base_title(clean_filename_title(os.path.basename(e['file']))))
         if any(x['crc'] == e['crc'] for x in groups.get(key, {}).get('versions', [])): continue   # copia idéntica
         gg = groups.setdefault(key, {'title': title, 'versions': [], 'year': None, 'dev': None, 'pub': None, 'genre': None, 'players': None})
         if verified and gg['title'] != title and not any(x['verified'] for x in gg['versions']): gg['title'] = title
@@ -138,6 +143,10 @@ for sid, sysname in SYSNAME.items():
             return (v['verified'], not any(bad.search(t) for t in v['tags']), rn)
         vs.sort(key=score, reverse=True)
         for i, v in enumerate(vs): v['id'] = f'{key}-{i}'
+        # título: el de la versión europea verificada; si no, la americana; si no, la que haya
+        for want in (('EUR', 'S'), ('USA',)):
+            hit = next((v for v in vs if v['verified'] and any(r in want for r in v['regions'])), None)
+            if hit: gg['title'] = base_title(hit['name']); break
         gid = key
         out.append({'id': gid, 'title': gg['title'], 'year': gg['year'], 'dev': gg['dev'] or gg['pub'], 'genre': gg['genre'],
                     'players': gg['players'], 'versions': vs})

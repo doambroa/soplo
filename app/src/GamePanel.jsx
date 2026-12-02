@@ -62,7 +62,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
       <div className="jp-overlay" onClick={onClose} />
       <aside className="jp-panel" aria-label={game.title}>
         <div className="jp-header">
-          <span className="muted">{({ n64: 'Nintendo 64', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', sms: 'Master System', gg: 'Game Gear', md: 'Mega Drive', mame: 'MAME' })[sys] || sys}</span>
+          <span className="muted">{({ n64: 'Nintendo 64', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', snes: 'Super Nintendo', sms: 'Master System', gg: 'Game Gear', md: 'Mega Drive', mame: 'MAME' })[sys] || sys}</span>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
         </div>
         <div className="jp-body">

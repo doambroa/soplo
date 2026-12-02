@@ -72,6 +72,20 @@ const SYSTEMS = {
       ...dpad(['up', 'down', 'left', 'right']),
     ],
   },
+  snes: {
+    name: 'Super Nintendo', short: 'SNES', emu: 'retroarch', core: 'snes9x_libretro.dll',
+    buttons: [
+      { id: 'a', label: 'A', retro: 'a', pad: 'btn:1', key: 'x' },
+      { id: 'b', label: 'B', retro: 'b', pad: 'btn:0', key: 'z' },
+      { id: 'x', label: 'X', retro: 'x', pad: 'btn:3', key: 's' },
+      { id: 'y', label: 'Y', retro: 'y', pad: 'btn:2', key: 'a' },
+      { id: 'l', label: 'L', retro: 'l', pad: 'btn:9', key: 'q' },
+      { id: 'r', label: 'R', retro: 'r', pad: 'btn:10', key: 'w' },
+      { id: 'start', label: 'Start', retro: 'start', pad: 'btn:6', key: 'enter' },
+      { id: 'select', label: 'Select', retro: 'select', pad: 'btn:4', key: 'rshift' },
+      ...dpad(['up', 'down', 'left', 'right']),
+    ],
+  },
   sms: { name: 'Master System', short: 'SMS', emu: 'retroarch', core: 'genesis_plus_gx_libretro.dll', buttons: segaMaster('Pausa') },
   gg: { name: 'Game Gear', short: 'GG', emu: 'retroarch', core: 'genesis_plus_gx_libretro.dll', buttons: segaMaster('Start') },
   md: {

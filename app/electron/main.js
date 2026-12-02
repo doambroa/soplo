@@ -117,11 +117,12 @@ ipcMain.handle('rom:download', async (_e, { sys, version }) => {
     const arc = !version.mame && version.arc;
     const files = version.mame
       ? [...version.files, ...(version.deps || []).map(d => `${d}.zip`)].map(f => ({ f, dst: path.join(sys, f) }))
-      : [{ f: null, dst: path.join(sys, arc ? `.${version.id}.${version.arc}` : path.basename(version.file)) }];
+      : [{ f: null, dst: path.join(sys, arc ? path.join('.comprimidos', path.basename(version.file)) : path.basename(version.file)) }];
     const total = version.size || 0; let doneBytes = 0;
     for (const it of files) {
       const dst = path.join(store.libraryDir(), it.dst);
       if (version.mame && fs.existsSync(dst) && it.f.endsWith('.zip') && !version.files.includes(it.f)) continue;   // BIOS ya bajada
+      if (arc && fs.existsSync(dst)) continue;   // el mismo 7z trae las otras versiones del juego: ya lo tenemos
       const q = { sys, v: version.id }; if (it.f) q.f = it.f;
       await net.download('rom', q, dst, (got) => send('rom:progress', { key, got: doneBytes + got, total }));
       try { doneBytes += fs.statSync(dst).size; } catch (e) { /* nada */ }
@@ -130,12 +131,12 @@ ipcMain.handle('rom:download', async (_e, { sys, version }) => {
       const archive = path.join(store.libraryDir(), files[0].dst);
       send('rom:progress', { key, got: total, total, phase: 'extract' });
       await emu.extractMember(archive, version.member, path.join(store.libraryDir(), sys));
-      fs.rmSync(archive, { force: true });
       files[0].dst = path.join(sys, path.basename(version.member));
+      files[0].archive = path.join(sys, '.comprimidos', path.basename(version.file));
     }
     store.update(s => {
       s.downloaded = s.downloaded || {};
-      s.downloaded[key] = { files: files.map(x => x.dst), size: doneBytes, at: new Date().toISOString() };
+      s.downloaded[key] = { files: files.map(x => x.dst), archive: files[0].archive, size: doneBytes, at: new Date().toISOString() };
     });
     send('rom:progress', { key, done: true });
     return localState();
@@ -150,6 +151,10 @@ ipcMain.handle('rom:delete', (_e, { sys, versionId }) => {
     // los ficheros compartidos (BIOS, padres) se quedan si otro juego descargado los usa
     const enUso = new Set(Object.entries(store.get().downloaded).filter(([k]) => k !== key).flatMap(([, v]) => v.files));
     for (const f of info.files) if (!enUso.has(f)) { try { fs.unlinkSync(path.join(store.libraryDir(), f)); } catch (e) { /* ya no estaba */ } }
+    // el comprimido se queda mientras haya otra versión del mismo juego descargada
+    if (info.archive && !Object.entries(store.get().downloaded).some(([k, v]) => k !== key && v.archive === info.archive)) {
+      try { fs.unlinkSync(path.join(store.libraryDir(), info.archive)); } catch (e) { /* ya no estaba */ }
+    }
     store.update(s => { delete s.downloaded[key]; });
   }
   return localState();

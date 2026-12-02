@@ -2,7 +2,8 @@
 Admite ROMs sueltas y comprimidas en .zip o .7z (el CRC se saca del índice del comprimido, sin descomprimir).
 Uso: python3 scan_roms.py "G:/Videojuegos/Emuladores y roms" scan.json
 Guarda lo ya leído: si lo cortas, la siguiente vez sigue donde lo dejó."""
-import os, json, zlib, sys, zipfile
+import os, json, zlib, sys, zipfile, time
+T0 = time.time(); LIMIT = float(os.environ.get('SCAN_LIMIT', '1e9'))   # segundos máx. por tanda
 
 R, OUT = sys.argv[1], sys.argv[2]
 db = json.load(open(OUT)) if os.path.exists(OUT) else {}
@@ -15,7 +16,10 @@ SYSTEMS = {
     'sms': ('Sega/Master System/roms', ('sms',)),
     'gg': ('Sega/Game Gear/roms', ('gg',)),
     'md': ('Sega/Mega-Drive - Genesis/roms', ('md', 'bin', 'gen', 'smd')),
+    'snes': ('Nintendo/SNES/roms', ('smc', 'sfc', 'swc', 'fig')),
 }
+# Sets «GoodMerged»: un 7z por juego con todas sus versiones dentro → una entrada por cada ROM de dentro
+MULTI = {'snes'}
 ARCHIVES = ('zip', '7z')
 ext = lambda f: f.rsplit('.', 1)[-1].lower() if '.' in f else ''
 
@@ -51,6 +55,8 @@ for sysid, (d, exts) in SYSTEMS.items():
             p = os.path.join(root, f); rel = os.path.relpath(p, R).replace('\\', '/')
             st = os.stat(p)
             if rel in db and db[rel]['size'] == st.st_size and db[rel]['mtime'] == int(st.st_mtime): continue
+            if time.time() - T0 > LIMIT:
+                json.dump(db, open(OUT, 'w')); print('PARCIAL', len(db)); sys.exit(2)
             e = {'sys': sysid, 'size': st.st_size, 'mtime': int(st.st_mtime)}
             try:
                 if x in ARCHIVES:
@@ -62,6 +68,17 @@ for sysid, (d, exts) in SYSTEMS.items():
                             m = max(ms, key=lambda i: i.file_size)
                             e.update(arc='zip', member=m.filename, usize=m.file_size, crc='%08X' % m.CRC)
                             if sysid in ('n64', 'nes', 'gba', 'md'): header_info(sysid, z.read(m.filename), e)
+                    elif sysid in MULTI:
+                        import py7zr
+                        with py7zr.SevenZipFile(p) as z:
+                            for m in z.list():
+                                if m.is_directory or ext(m.filename) not in exts: continue
+                                k = f'{rel}::{m.filename}'
+                                db[k] = {'sys': sysid, 'size': st.st_size, 'mtime': int(st.st_mtime), 'arc': '7z', 'member': m.filename,
+                                         'usize': m.uncompressed, 'crc': '%08X' % (m.crc32 or 0), 'file': rel}
+                                if m.uncompressed % 1024 == 512: db[k]['copier'] = True   # cabecera de copiadora (512 bytes)
+                        db[rel] = {'sys': sysid, 'size': st.st_size, 'mtime': int(st.st_mtime), 'container': True}
+                        continue
                     else:
                         import py7zr
                         with py7zr.SevenZipFile(p) as z:

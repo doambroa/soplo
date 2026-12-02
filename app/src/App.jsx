@@ -9,6 +9,7 @@ const CONSOLES = [
   { id: 'n64', name: 'Nintendo 64', blurb: 'Cartuchos de 64 bits' },
   { id: 'gba', name: 'Game Boy Advance', blurb: 'Y los de Game Boy y Game Boy Color' },
   { id: 'nes', name: 'NES', blurb: 'Nintendo de 8 bits' },
+  { id: 'snes', name: 'Super Nintendo', blurb: 'Nintendo de 16 bits' },
   { id: 'sms', name: 'Master System', blurb: 'Sega de 8 bits' },
   { id: 'gg', name: 'Game Gear', blurb: 'La portátil de Sega' },
   { id: 'md', name: 'Mega Drive', blurb: 'Sega de 16 bits' },
