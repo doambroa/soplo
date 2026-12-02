@@ -9,3 +9,7 @@ DirectoryIndex api.php
 <FilesMatch "^(config\.php|config\.example\.php)$">
   Require all denied
 </FilesMatch>
+# Los emuladores solo se bajan a través de la API (con cuenta)
+<FilesMatch "\.(zip|7z|json)$">
+  Require all denied
+</FilesMatch>
