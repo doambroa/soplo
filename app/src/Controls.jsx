@@ -71,7 +71,7 @@ export function ControlsPage() {
   if (!controls) return null;
   const grp = controlGroup(tab);
   const save = (val) => { const c = { ...controls, general: { ...controls.general, [grp]: val } }; setControls(c); window.soplo.controls.set(c); };
-  const perGame = Object.keys(controls.games || {}).filter(k => k.startsWith(tab + '/') && Object.keys(controls.games[k]).length).length;
+  const perGame = Object.keys(controls.games || {}).filter(k => (k.startsWith(tab + '/') || (tab === 'gb' && k.startsWith('gbc/')) || (tab === 'sms' && k.startsWith('gg/'))) && usesOwn(controls, k)).length;
   return (
     <div className="page">
       <div className="page-header"><div><h1 className="page-title">Controles</h1><p className="page-sub">Los de cada consola. Cada juego puede cambiarlos desde su ficha.</p></div></div>
@@ -86,7 +86,7 @@ export function ControlsPage() {
             <ControlsEditor sys={tab} value={controls.general[grp] || {}} base={{}} onChange={save} />
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <button className="btn btn-secondary btn-sm" onClick={() => save({})}><RotateCcw size={13} /> Volver a los de fábrica</button>
-              {perGame > 0 && <span className="muted">{perGame} juego{perGame > 1 ? 's tienen' : ' tiene'} controles propios.</span>}
+              {perGame > 0 && <span className="muted">{perGame} juego{perGame > 1 ? 's usan' : ' usa'} controles propios.</span>}
             </div>
             {HOTKEYS}
           </>}
@@ -95,26 +95,51 @@ export function ControlsPage() {
   );
 }
 
-// Ventana «Controles de este juego»
+// Ventana «Controles de este juego»: dos configuraciones, la global de la consola y una propia del juego.
+// Por defecto el juego usa la global; si eliges «Propios», se guardan solo para él (y la global sigue igual).
+export const usesOwn = (controls, key) => {
+  const u = (controls.use || {})[key];
+  return u ? u === 'game' : Object.keys((controls.games || {})[key] || {}).length > 0;
+};
 export function GameControlsModal({ sys, game, onClose }) {
   const [controls, setControls] = useState(null);
   const key = `${sys}/${game.id}`;
-  useEffect(() => { window.soplo.controls.get().then(c => setControls({ general: {}, games: {}, ...c })); }, []);
+  useEffect(() => { window.soplo.controls.get().then(c => setControls({ general: {}, games: {}, use: {}, ...c })); }, []);
   if (!controls) return null;
   const grp = controlGroup(sys);
-  const val = (controls.games || {})[key] || {};
-  const save = (v) => { const c = { ...controls, games: { ...controls.games, [key]: v } }; setControls(c); window.soplo.controls.set(c); };
+  const own = usesOwn(controls, key);
+  const general = controls.general[grp] || {};
+  const save = (c) => { setControls(c); window.soplo.controls.set(c); };
+  const setMode = (m) => {
+    const c = { ...controls, use: { ...(controls.use || {}), [key]: m } };
+    // la primera vez que se eligen propios, se parte de los globales
+    if (m === 'game' && !Object.keys((controls.games || {})[key] || {}).length) {
+      c.games = { ...controls.games, [key]: JSON.parse(JSON.stringify(B.resolve(sys, controls.general, null))) };
+    }
+    save(c);
+  };
+  const editGame = (v) => save({ ...controls, games: { ...controls.games, [key]: v } });
+  const editGeneral = (v) => save({ ...controls, general: { ...controls.general, [grp]: v } });
   return (
     <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-label={`Controles de ${game.title}`}>
         <div className="modal-head"><h3>Controles · {game.title}</h3><button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button></div>
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <p className="muted">Lo que cambies aquí solo vale para este juego. Lo marcado en azul es propio; lo demás viene de los controles generales de {SYSTEMS[sys].name}.</p>
-          <ControlsEditor sys={sys} value={val} base={controls.general[grp] || {}} onChange={save} />
+          <div className="seg" role="radiogroup" aria-label="Qué controles usa este juego">
+            <button role="radio" aria-checked={!own} className={`seg-btn ${!own ? 'on' : ''}`} onClick={() => setMode('global')}>Globales de {SYSTEMS[sys].name}</button>
+            <button role="radio" aria-checked={own} className={`seg-btn ${own ? 'on' : ''}`} onClick={() => setMode('game')}>Propios de este juego</button>
+          </div>
+          {own ? (<>
+            <p className="muted">Solo para este juego. Los globales de {SYSTEMS[sys].name} no cambian, y puedes volver a ellos cuando quieras sin perder estos.</p>
+            <ControlsEditor sys={sys} value={(controls.games || {})[key] || {}} base={general} onChange={editGame} />
+          </>) : (<>
+            <p className="muted">Este juego usa los controles globales de {SYSTEMS[sys].name}. Si los cambias aquí, cambian para todos los juegos que los usan.</p>
+            <ControlsEditor sys={sys} value={general} base={{}} onChange={editGeneral} />
+          </>)}
           {HOTKEYS}
         </div>
         <div className="modal-foot">
-          <button className="btn btn-secondary btn-md" onClick={() => save({})}><RotateCcw size={14} /> Usar los generales</button>
+          {own && <button className="btn btn-secondary btn-md" onClick={() => editGame(JSON.parse(JSON.stringify(B.resolve(sys, controls.general, null))))}><RotateCcw size={14} /> Copiar de nuevo los globales</button>}
           <button className="btn btn-primary btn-md" onClick={onClose}>Hecho</button>
         </div>
       </div>

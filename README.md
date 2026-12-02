@@ -8,14 +8,14 @@ Usa las mismas cuentas que GameVault: entras con tu usuario y contraseña de Gam
 
 ## Qué hace
 
-- **Catálogo por consola** con portadas, año, desarrolladora, género y una descripción corta.
+- **Catálogo por consola** con portadas, año, desarrolladora, género y una descripción corta. Tres vistas: cartuchos, estantería (cajas de canto, la elegida de frente, con la fila de consolas abajo) y lista.
 - **Ficha del juego** a la derecha (como en GameVault):
-  - **Región**: interruptor EUR ⇄ USA (o JPN si la hay). Por defecto, Europa. Las versiones españolas salen como **S** con su bandera.
+  - **Región**: España, Europa, EE. UU. y Japón, solo las que existan, cada una con sus versiones. Por defecto: España si hay versión comercial original, si no Europa, luego EE. UU. y luego Japón.
   - **Versión de la ROM**: si hay varias (revisiones, idiomas…), salen todas al lado para elegir. Por defecto, la europea más común (la última revisión, sin parches).
   - **Particularidades** de cada versión, resumidas.
   - **Partidas guardadas**: «Continuar donde lo dejaste», las ranuras que hayas guardado y el historial de sesiones anteriores, con miniatura.
   - **Pantalla completa** (por defecto) o **En ventana**, que se puede estirar a tu gusto y Soplo recuerda su tamaño por juego.
-- **Controles**: generales por consola y, si quieres, distintos para cada juego. Mando (Xbox, PlayStation y mandos USB genéricos) y teclado.
+- **Controles**: globales por consola y, en cada juego, puedes elegir entre los globales o unos propios que se guardan para ese juego. Mando (Xbox, PlayStation y mandos USB genéricos) y teclado.
 - Por la interfaz de Soplo también te puedes mover con el mando: cruceta o stick para moverte, A para pulsar, B para volver.
 
 ### Atajos dentro del juego
@@ -70,3 +70,7 @@ npm run pack-win   # instalador de Windows en app/dist (también desde Linux, si
 ## Licencia
 
 Dominio público ([Unlicense](LICENSE)). Haz con ello lo que quieras.
+
+## Créditos
+
+- Fotos de las consolas: [Evan-Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), dominio público (Wikimedia Commons). El mueble de MAME es un dibujo propio.

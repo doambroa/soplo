@@ -12,23 +12,28 @@ export function Flag({ r, h = 12 }) {
 }
 export const REGION_NAME = { EUR: 'EUR', S: 'S', USA: 'USA', JPN: 'JPN', '?': '¿?' };
 
-// Lado del selector de región: la «S» (España) cuenta como Europa, pero se muestra como S
-export const sideOf = (r) => (r === 'S' ? 'EUR' : r);
+// Regiones del selector: cada una con sus propias versiones de ROM
+export const REGION_ORDER = ['S', 'EUR', 'USA', 'JPN', '?'];
+export const REGION_LONG = { S: 'España', EUR: 'Europa', USA: 'EE. UU.', JPN: 'Japón', '?': 'Otra' };
 export function sidesOf(game) {
-  const order = ['EUR', 'USA', 'JPN', '?'];
-  const s = new Set(game.versions.flatMap(v => v.regions.map(sideOf)));
-  return order.filter(x => s.has(x));
+  const s = new Set(game.versions.flatMap(v => v.regions));
+  return REGION_ORDER.filter(x => s.has(x));
 }
+const BAD = /Beta|Proto|Demo|Sample|Hack|Pirate|Unl|Kiosk|Aftermarket/i;
+const isCommercial = (v) => v.verified && !v.tags.some(t => BAD.test(t));
 export function versionsIn(game, side) {
-  const bad = /Beta|Proto|Demo|Sample|Hack|Pirate|Unl|Kiosk|Aftermarket/i;
-  const vs = game.versions.filter(v => v.regions.some(r => sideOf(r) === side));
+  const vs = game.versions.filter(v => v.regions.includes(side));
   const revn = (v) => (v.rev ? (/^\d+$/.test(v.rev) ? +v.rev : v.rev.charCodeAt(0) - 64) : 0);
-  // la más común: verificada, sin rarezas, en castellano si la hay, y la última revisión
-  return [...vs].sort((a, b) =>
-    (b.verified - a.verified) || ((!b.tags.some(t => bad.test(t))) - (!a.tags.some(t => bad.test(t)))) ||
-    ((b.regions.includes('S')) - (a.regions.includes('S'))) || (revn(b) - revn(a)) || (game.versions.indexOf(a) - game.versions.indexOf(b)));
+  // la más común: original comercial verificada y la última revisión
+  return [...vs].sort((a, b) => (isCommercial(b) - isCommercial(a)) || (b.verified - a.verified) || (revn(b) - revn(a)) ||
+    (game.versions.indexOf(a) - game.versions.indexOf(b)));
 }
-export const defaultSide = (game) => sidesOf(game)[0];
+// Prioridad: España (si hay versión comercial original) > Europa > EE. UU. > Japón > lo demás
+export function defaultSide(game) {
+  const sides = sidesOf(game);
+  if (sides.includes('S') && game.versions.some(v => v.regions.includes('S') && isCommercial(v))) return 'S';
+  return ['EUR', 'USA', 'JPN', 'S', '?'].find(x => sides.includes(x)) || sides[0];
+}
 export function defaultVersion(game, side) { return versionsIn(game, side || defaultSide(game))[0] || game.versions[0]; }
 // Región que se enseña de una versión (S antes que EUR)
 export const shownRegion = (v) => (v.regions.includes('S') ? 'S' : v.regions[0]);

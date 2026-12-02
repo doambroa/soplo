@@ -215,7 +215,9 @@ async function launch(opts, { onProgress, onExit }) {
     if (!fs.existsSync(path.join(emuDir('retroarch'), 'cores', S.core))) await install('retroarch', p => onProgress && onProgress({ name: 'retroarch', ...p }));
     if (!fs.existsSync(rom)) throw new Error('La ROM no está descargada');
     const controls = store.get().controls || {};
-    const binds = resolve(sys, controls.general || {}, (controls.games || {})[`${sys}/${gameKey}`] || null);
+    const k = `${sys}/${gameKey}`;
+    const own = (controls.use || {})[k] ? controls.use[k] === 'game' : Object.keys((controls.games || {})[k] || {}).length > 0;
+    const binds = resolve(sys, controls.general || {}, own ? (controls.games || {})[k] : null);
     if (opts.save === 'none') archiveAuto(sys, version);
     prepareSave(sys, version, opts.save);
     if (opts.save === 'none') fs.rmSync(path.join(statesDir(sys), contentName(version) + '.state.auto'), { force: true });

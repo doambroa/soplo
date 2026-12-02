@@ -1,7 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Download, Play, Trash2, Gamepad2, Maximize, AppWindow, Loader2, Info } from 'lucide-react';
-import { Flag, REGION_NAME, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl } from './lib';
-import { GameControlsModal } from './Controls';
+import { Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl } from './lib';
+import { GameControlsModal, usesOwn } from './Controls';
+import { useRef, useLayoutEffect } from 'react';
+
+// Selector de región: una pastilla que se desliza hasta la región elegida (solo salen las que existen)
+function RegionPicker({ sides, side, count, onPick }) {
+  const box = useRef(null);
+  const [pill, setPill] = useState(null);
+  useLayoutEffect(() => {
+    const el = box.current && box.current.querySelector(`[data-r="${side}"]`);
+    if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth, top: el.offsetTop, height: el.offsetHeight });
+  }, [side, sides.join()]);
+  const move = (d) => { const i = sides.indexOf(side) + d; if (i >= 0 && i < sides.length) onPick(sides[i]); };
+  return (
+    <div className="region-picker" ref={box} role="radiogroup" aria-label="Región"
+      onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); move(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); } }}>
+      {pill && <span className="rp-pill" style={pill} aria-hidden="true" />}
+      {sides.map(r => (
+        <button key={r} data-r={r} role="radio" aria-checked={side === r} className={`rp-opt ${side === r ? 'on' : ''}`} onClick={() => onPick(r)} disabled={sides.length === 1}>
+          <Flag r={r} /> <span>{REGION_LONG[r]}</span>{count(r) > 1 && <small>{count(r)}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function GamePanel({ sys, game, server, local, progress, prefs, emuProgress, running, onClose, onToast, onLaunched }) {
   const key = `${sys}/${game.id}`;
@@ -18,6 +41,8 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
   const [saves, setSaves] = useState([]);
   const [save, setSave] = useState('auto');
   const [ctl, setCtl] = useState(false);
+  const [ownCtl, setOwnCtl] = useState(false);
+  useEffect(() => { if (!ctl) window.soplo.controls.get().then(c => setOwnCtl(usesOwn({ use: {}, games: {}, ...c }, key))); }, [ctl]);
   const [busy, setBusy] = useState(false);
   const vkey = `${sys}/${version.id}`;
   const isLocal = !!local[vkey];
@@ -48,10 +73,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
   const remove = async () => { await window.soplo.rom.remove({ sys, versionId: version.id }); onToast('Copia local borrada (las partidas se conservan)'); };
 
   // en el lado europeo, si la versión es española se ve «S» con su bandera
-  const shownSide = (s) => (s !== 'EUR' ? s : shownRegion(s === side ? version : defaultVersion(game, s)));
   const notes = version.notes || [];
-  const showSides = sides.length > 1;
-  const twoSides = sides.length === 2;
   const box = game.media?.box ? mediaUrl(server, sys, game.id, 'box') : null;
   const snap = game.media?.snap ? mediaUrl(server, sys, game.id, 'snap') : null;
   const meta = [game.dev, game.year, game.players && `${game.players} jugador${game.players === '1' ? '' : 'es'}`, game.genre].filter(Boolean).join(' · ');
@@ -78,19 +100,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
 
           <div className="jp-sec">
             <span className="label">Región</span>
-            {!showSides && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 13 }}><Flag r={shownRegion(version)} /> {REGION_NAME[shownRegion(version)]}</span>}
-            {showSides && twoSides && (
-              <div className="region-toggle">
-                <button className={`side ${side === sides[0] ? 'on' : ''}`} onClick={() => pickSide(sides[0])}><Flag r={shownSide(sides[0])} /> {REGION_NAME[shownSide(sides[0])]}</button>
-                <button className={`switch ${side === sides[1] ? 'right' : ''}`} aria-label={`Cambiar a ${side === sides[0] ? sides[1] : sides[0]}`} onClick={() => pickSide(side === sides[0] ? sides[1] : sides[0])}><span /></button>
-                <button className={`side ${side === sides[1] ? 'on' : ''}`} onClick={() => pickSide(sides[1])}><Flag r={shownSide(sides[1])} /> {REGION_NAME[shownSide(sides[1])]}</button>
-              </div>
-            )}
-            {showSides && !twoSides && (
-              <div className="seg" style={{ maxWidth: 320 }}>
-                {sides.map(s => <button key={s} className={`seg-btn ${side === s ? 'on' : ''}`} onClick={() => pickSide(s)}><Flag r={shownSide(s)} /> {REGION_NAME[shownSide(s)]}</button>)}
-              </div>
-            )}
+            <RegionPicker sides={sides} side={side} count={(r) => versionsIn(game, r).length} onPick={pickSide} />
           </div>
 
           <div className="jp-sec">
@@ -136,12 +146,12 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
         </div>
 
         <div className="jp-foot">
-          <div style={{ display: 'flex', gap: 8 }}>
-            <div className="seg" style={{ flex: 1 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div className="seg" style={{ flex: '1 1 250px' }}>
               <button className={`seg-btn ${mode === 'full' ? 'on' : ''}`} onClick={() => pickMode('full')}><Maximize size={14} /> Pantalla completa</button>
               <button className={`seg-btn ${mode === 'window' ? 'on' : ''}`} onClick={() => pickMode('window')}><AppWindow size={14} /> En ventana</button>
             </div>
-            <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} disabled={sys === 'mame'} title={sys === 'mame' ? 'En MAME se configuran con Tab dentro del juego' : 'Controles de este juego'}><Gamepad2 size={15} /> Controles</button>
+            <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} disabled={sys === 'mame'} title={sys === 'mame' ? 'En MAME se configuran con Tab dentro del juego' : ownCtl ? 'Este juego usa controles propios' : 'Este juego usa los controles globales de la consola'}><Gamepad2 size={15} /> {sys === 'mame' ? 'Controles' : ownCtl ? 'Propios' : 'Globales'}</button>
           </div>
           {mode === 'window' && <p className="muted">La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.</p>}
           {prog && !prog.done && !prog.error ? (

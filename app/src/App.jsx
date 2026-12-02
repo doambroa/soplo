@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw } from 'lucide-react';
+import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library } from 'lucide-react';
 import GamePanel from './GamePanel';
+import Shelf from './Shelf';
 import { ControlsPage } from './Controls';
 import { Flag, shownRegion, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
 import { useGamepadNav } from './gamepad';
@@ -83,7 +84,7 @@ function Cart({ sys, game, server, local, progress, selected, onOpen }) {
   );
 }
 
-function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen }) {
+function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen, onSystem }) {
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(120);
   const showGB = settings.showGB; const only = settings.onlyDownloaded; const view = settings.view;
@@ -117,13 +118,16 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
             <button className={`seg-btn ${only ? 'on' : ''}`} onClick={() => set({ onlyDownloaded: true })}>Descargados</button>
           </div>
           <div className="seg">
-            <button className={`seg-btn ${view !== 'list' ? 'on' : ''}`} onClick={() => set({ view: 'grid' })} aria-label="Cartuchos"><LayoutGrid size={14} /></button>
-            <button className={`seg-btn ${view === 'list' ? 'on' : ''}`} onClick={() => set({ view: 'list' })} aria-label="Lista"><List size={14} /></button>
+            <button className={`seg-btn ${view !== 'list' && view !== 'shelf' ? 'on' : ''}`} onClick={() => set({ view: 'grid' })} aria-label="Cartuchos" title="Cartuchos"><LayoutGrid size={14} /></button>
+            <button className={`seg-btn ${view === 'shelf' ? 'on' : ''}`} onClick={() => set({ view: 'shelf' })} aria-label="Estantería" title="Estantería"><Library size={14} /></button>
+            <button className={`seg-btn ${view === 'list' ? 'on' : ''}`} onClick={() => set({ view: 'list' })} aria-label="Lista" title="Lista"><List size={14} /></button>
           </div>
         </div>
       </div>
       {list.length === 0 && <div className="empty">{only ? 'Aún no has descargado ninguno. Pulsa un juego en gris para bajarlo.' : 'No hay juegos con ese nombre.'}</div>}
-      {view === 'list' ? (
+      {view === 'shelf' ? (
+        <Shelf list={list} server={settings.server} local={local} progress={progress} onOpen={(x) => onOpen(x, x._sys)} consoles={CONSOLES} sys={sys} onSystem={onSystem} />
+      ) : view === 'list' ? (
         <div className="list">
           {list.slice(0, limit).map(g => {
             const have = g.versions.some(v => local[`${g._sys}/${v.id}`]);
@@ -165,6 +169,7 @@ function HomePage({ catalog, settings, local, progress, onSystem, onOpen }) {
         {CONSOLES.map(c => (
           <button key={c.id} className="console-card" onClick={() => onSystem(c.id)} data-nav>
             <span className="cc-art">{sample(c.id).map(g => <img key={g.id} src={mediaUrl(settings.server, c.id, g.id, 'box')} alt="" />)}</span>
+            <img className="cc-console" src={`consolas/${c.id}.${c.id === 'mame' ? 'svg' : 'webp'}`} alt="" />
             <h3>{c.name}</h3>
             <p>{count(c.id).toLocaleString('es-ES')} juegos · {c.blurb}</p>
           </button>
@@ -271,7 +276,7 @@ export default function App() {
               <span className="nav-label">Consolas</span>
               {CONSOLES.map(c => (
                 <button key={c.id} className={`nav-item ${page === 'sys:' + c.id ? 'active' : ''}`} onClick={() => setPage('sys:' + c.id)} data-nav>
-                  {c.name}<span className="nav-count">{counts[c.id] ? counts[c.id].toLocaleString('es-ES') : ''}</span>
+                  <img className="nav-console" src={`consolas/${c.id}.${c.id === 'mame' ? 'svg' : 'webp'}`} alt="" />{c.name}<span className="nav-count">{counts[c.id] ? counts[c.id].toLocaleString('es-ES') : ''}</span>
                 </button>
               ))}
               <span className="nav-label">Soplo</span>
@@ -291,7 +296,7 @@ export default function App() {
             ) : !catalog ? (
               <div className="empty"><Loader2 className="spin" /> Cargando el catálogo…</div>
             ) : page === 'home' ? <HomePage catalog={catalog} settings={settings} local={local} progress={progress} onSystem={id => setPage('sys:' + id)} onOpen={open} />
-              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} />
+              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} onSystem={id => setPage('sys:' + id)} />
                 : page === 'controls' ? <ControlsPage />
                   : <SettingsPage settings={settings} setSettings={setSettings} emuStatus={emuStatus} onLogout={logout} onToast={showToast} />}
           </main>

@@ -14,4 +14,6 @@ esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'src', 'index.jsx')], bundle: true, minify: true, outfile: path.join(out, 'app.js'),
   loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, target: 'chrome120', logLevel: 'warning',
 });
+// imágenes de las consolas (fotos de dominio público de Evan-Amos, Wikimedia Commons)
+fs.cpSync(path.join(__dirname, '..', 'assets', 'consolas'), path.join(out, 'consolas'), { recursive: true });
 console.log('Interfaz compilada en renderer/');

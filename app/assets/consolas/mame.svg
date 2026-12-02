@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" fill="none">
+  <!-- Mueble de recreativa genérico (dibujo propio) -->
+  <path d="M40 20h120l10 40-10 10v210H40V70L30 60z" fill="#2a2a42" stroke="#4a4a6a" stroke-width="3"/>
+  <rect x="48" y="28" width="104" height="26" rx="4" fill="#e63946"/>
+  <rect x="62" y="34" width="76" height="14" rx="3" fill="#f4a261" opacity=".9"/>
+  <path d="M50 76h100v84H50z" fill="#0f0f1a" stroke="#4a4a6a" stroke-width="3"/>
+  <rect x="58" y="84" width="84" height="68" rx="3" fill="#48cae4" opacity=".25"/>
+  <path d="M36 168h128l10 30H26z" fill="#1e1e32" stroke="#4a4a6a" stroke-width="3"/>
+  <circle cx="68" cy="180" r="7" fill="#e63946"/><rect x="66" y="180" width="4" height="10" fill="#8a8ab0"/>
+  <circle cx="110" cy="184" r="5" fill="#f4a261"/><circle cx="126" cy="180" r="5" fill="#48cae4"/><circle cx="142" cy="184" r="5" fill="#2ecc71"/>
+  <rect x="80" y="222" width="40" height="26" rx="3" fill="#0f0f1a" stroke="#4a4a6a" stroke-width="2"/>
+  <rect x="96" y="228" width="8" height="14" rx="2" fill="#f4a261"/>
+</svg>
