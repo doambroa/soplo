@@ -8,6 +8,10 @@ import { useGamepadNav } from './gamepad';
 const CONSOLES = [
   { id: 'n64', name: 'Nintendo 64', blurb: 'Cartuchos de 64 bits' },
   { id: 'gba', name: 'Game Boy Advance', blurb: 'Y los de Game Boy y Game Boy Color' },
+  { id: 'nes', name: 'NES', blurb: 'Nintendo de 8 bits' },
+  { id: 'sms', name: 'Master System', blurb: 'Sega de 8 bits' },
+  { id: 'gg', name: 'Game Gear', blurb: 'La portátil de Sega' },
+  { id: 'md', name: 'Mega Drive', blurb: 'Sega de 16 bits' },
   { id: 'mame', name: 'MAME', blurb: 'Recreativas' },
 ];
 
@@ -204,7 +208,7 @@ function SettingsPage({ settings, setSettings, emuStatus, onLogout, onToast }) {
         <div className="card">
           <span className="label">Emuladores</span>
           <p className="muted">Se bajan del servidor la primera vez que juegas a cada consola.</p>
-          {[['retroarch', 'RetroArch (N64, GBA, GB, GBC)'], ['mame', 'MAME 0.247']].map(([n, label]) => (
+          {[['retroarch', 'RetroArch (consolas)'], ['mame', 'MAME 0.247']].map(([n, label]) => (
             <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ flex: 1 }}>{label} — {emuStatus[n]?.installed ? 'instalado' : 'sin instalar'}</span>
               <button className="btn btn-secondary btn-sm" onClick={() => window.soplo.emu.install(n).then(() => onToast('Emulador actualizado')).catch(e => onToast(e.message, true))}><RefreshCw size={13} /> {emuStatus[n]?.installed ? 'Reinstalar' : 'Instalar ya'}</button>

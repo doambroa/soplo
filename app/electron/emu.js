@@ -109,7 +109,24 @@ function retroarchConfig(sys, gameKey, binds, opts) {
 }
 
 // ── Partidas guardadas ─────────────────────────────────────────────────────────
-const contentName = (version) => path.basename(version.file).replace(/\.[^.]+$/, '');
+// nombre de la ROM ya en disco (si venía comprimida, el del fichero de dentro)
+const romName = (version) => path.basename(version.member || version.file);
+const contentName = (version) => romName(version).replace(/\.[^.]+$/, '');
+
+// Saca un fichero de un .zip/.7z con el 7-Zip que lleva la app
+function sevenZip() {
+  const p = require('7zip-bin').path7za;
+  return p.replace('app.asar', 'app.asar.unpacked');
+}
+function extractMember(archive, member, outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+  return new Promise((res, rej) => {
+    const c = spawn(sevenZip(), ['e', archive, `-o${outDir}`, member, '-y', '-bso0', '-bsp0'], { windowsHide: true });
+    let err = ''; c.stderr && c.stderr.on('data', d => { err += d; });
+    c.on('error', rej);
+    c.on('exit', code => (code === 0 ? res() : rej(new Error('No se pudo descomprimir la ROM ' + err.trim()))));
+  });
+}
 function statesDir(sys) { return path.join(store.savesDir(), sys, 'states'); }
 function histDir(sys, version) { return path.join(store.savesDir(), sys, 'historial', version.mame || contentName(version)); }
 const fileUrl = (p) => (fs.existsSync(p) ? pathToFileURL(p).toString() + '?t=' + Math.floor(fs.statSync(p).mtimeMs) : null);
@@ -193,7 +210,9 @@ async function launch(opts, { onProgress, onExit }) {
   const gameKey = game.id;
   let exe, args, cwd;
   if (S.emu === 'retroarch') {
-    const rom = path.join(lib, path.basename(version.file));
+    const rom = path.join(lib, romName(version));
+    // núcleo nuevo que aún no tiene la copia instalada de RetroArch → se actualiza sola
+    if (!fs.existsSync(path.join(emuDir('retroarch'), 'cores', S.core))) await install('retroarch', p => onProgress && onProgress({ name: 'retroarch', ...p }));
     if (!fs.existsSync(rom)) throw new Error('La ROM no está descargada');
     const controls = store.get().controls || {};
     const binds = resolve(sys, controls.general || {}, (controls.games || {})[`${sys}/${gameKey}`] || null);
@@ -235,4 +254,4 @@ async function launch(opts, { onProgress, onExit }) {
   return { ok: true };
 }
 
-module.exports = { status, install, launch, listSaves, deleteSave, _retroarchConfig: retroarchConfig };
+module.exports = { status, install, launch, listSaves, deleteSave, extractMember, _retroarchConfig: retroarchConfig };

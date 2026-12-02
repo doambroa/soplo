@@ -62,7 +62,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
       <div className="jp-overlay" onClick={onClose} />
       <aside className="jp-panel" aria-label={game.title}>
         <div className="jp-header">
-          <span className="muted">{sys.toUpperCase()}</span>
+          <span className="muted">{({ n64: 'Nintendo 64', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', sms: 'Master System', gg: 'Game Gear', md: 'Mega Drive', mame: 'MAME' })[sys] || sys}</span>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
         </div>
         <div className="jp-body">
@@ -147,7 +147,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
           {prog && !prog.done && !prog.error ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="bar"><i style={{ width: `${prog.total ? Math.min(100, (prog.got / prog.total) * 100) : 5}%` }} /></div>
-              <span className="muted">Descargando… {fmtSize(prog.got)} de {fmtSize(prog.total)}</span>
+              <span className="muted">{prog.phase === 'extract' ? 'Descomprimiendo…' : `Descargando… ${fmtSize(prog.got)} de ${fmtSize(prog.total)}`}</span>
             </div>
           ) : emuP ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

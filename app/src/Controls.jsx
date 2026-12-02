@@ -75,8 +75,8 @@ export function ControlsPage() {
   return (
     <div className="page">
       <div className="page-header"><div><h1 className="page-title">Controles</h1><p className="page-sub">Los de cada consola. Cada juego puede cambiarlos desde su ficha.</p></div></div>
-      <div className="tabs seg" style={{ maxWidth: 520 }}>
-        {[['n64', 'Nintendo 64'], ['gba', 'Game Boy Advance'], ['gb', 'Game Boy / Color'], ['mame', 'MAME']].map(([id, n]) =>
+      <div className="tabs seg" style={{ maxWidth: 860 }}>
+        {[['n64', 'N64'], ['gba', 'GBA'], ['gb', 'GB / GBC'], ['nes', 'NES'], ['sms', 'Master System / Game Gear'], ['md', 'Mega Drive'], ['mame', 'MAME']].map(([id, n]) =>
           <button key={id} className={`seg-btn ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>{n}</button>)}
       </div>
       <div className="card">

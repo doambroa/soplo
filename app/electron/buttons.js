@@ -31,6 +31,13 @@ const gameboy = (withLR) => [
   ...dpad(['up', 'down', 'left', 'right']),
 ];
 
+// Master System y Game Gear: dos botones (en el núcleo, botón 1 = RetroPad B y botón 2 = RetroPad A)
+const segaMaster = (startLabel) => [
+  { id: 'b1', label: 'Botón 1', retro: 'b', pad: 'btn:0', key: 'z' },
+  { id: 'b2', label: 'Botón 2', retro: 'a', pad: 'btn:1', key: 'x' },
+  { id: 'start', label: startLabel, retro: 'start', pad: 'btn:6', key: 'enter' },
+  ...dpad(['up', 'down', 'left', 'right']),
+];
 const SYSTEMS = {
   n64: {
     name: 'Nintendo 64', short: 'N64', emu: 'retroarch', core: 'mupen64plus_next_libretro.dll',
@@ -55,10 +62,36 @@ const SYSTEMS = {
   gba: { name: 'Game Boy Advance', short: 'GBA', emu: 'retroarch', core: 'mgba_libretro.dll', buttons: gameboy(true) },
   gb: { name: 'Game Boy', short: 'GB', emu: 'retroarch', core: 'gambatte_libretro.dll', buttons: gameboy(false) },
   gbc: { name: 'Game Boy Color', short: 'GBC', emu: 'retroarch', core: 'gambatte_libretro.dll', buttons: gameboy(false) },
+  nes: {
+    name: 'NES', short: 'NES', emu: 'retroarch', core: 'mesen_libretro.dll',
+    buttons: [
+      { id: 'a', label: 'A', retro: 'a', pad: 'btn:1', key: 'x' },
+      { id: 'b', label: 'B', retro: 'b', pad: 'btn:0', key: 'z' },
+      { id: 'start', label: 'Start', retro: 'start', pad: 'btn:6', key: 'enter' },
+      { id: 'select', label: 'Select', retro: 'select', pad: 'btn:4', key: 'rshift' },
+      ...dpad(['up', 'down', 'left', 'right']),
+    ],
+  },
+  sms: { name: 'Master System', short: 'SMS', emu: 'retroarch', core: 'genesis_plus_gx_libretro.dll', buttons: segaMaster('Pausa') },
+  gg: { name: 'Game Gear', short: 'GG', emu: 'retroarch', core: 'genesis_plus_gx_libretro.dll', buttons: segaMaster('Start') },
+  md: {
+    name: 'Mega Drive', short: 'MD', emu: 'retroarch', core: 'genesis_plus_gx_libretro.dll',
+    buttons: [
+      { id: 'a', label: 'A', retro: 'y', pad: 'btn:2', key: 'a' },
+      { id: 'b', label: 'B', retro: 'b', pad: 'btn:0', key: 's' },
+      { id: 'c', label: 'C', retro: 'a', pad: 'btn:1', key: 'd' },
+      { id: 'x', label: 'X (6 botones)', retro: 'l', pad: 'btn:9', key: 'q' },
+      { id: 'y', label: 'Y (6 botones)', retro: 'x', pad: 'btn:3', key: 'w' },
+      { id: 'z', label: 'Z (6 botones)', retro: 'r', pad: 'btn:10', key: 'e' },
+      { id: 'start', label: 'Start', retro: 'start', pad: 'btn:6', key: 'enter' },
+      { id: 'mode', label: 'Mode', retro: 'select', pad: 'btn:4', key: 'rshift' },
+      ...dpad(['up', 'down', 'left', 'right']),
+    ],
+  },
   mame: { name: 'MAME', short: 'MAME', emu: 'mame', buttons: [] },
 };
-// Los botones de Game Boy y Game Boy Color se configuran juntos
-const controlGroup = (sys) => (sys === 'gbc' ? 'gb' : sys);
+// Game Boy y Game Boy Color se configuran juntos, igual que Master System y Game Gear
+const controlGroup = (sys) => (sys === 'gbc' ? 'gb' : sys === 'gg' ? 'sms' : sys);
 
 // Todos los botones de RetroPad: lo que no se usa se deja vacío para que no choque con nada
 const RETRO = ['b', 'y', 'select', 'start', 'up', 'down', 'left', 'right', 'a', 'x', 'l', 'r', 'l2', 'r2', 'l3', 'r3',

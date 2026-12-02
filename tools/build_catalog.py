@@ -41,9 +41,20 @@ def regions_from_filename(fn):
     out = []
     for t in re.findall(r'[\(\[]([^\)\]]*)[\)\]]', fn):
         t = t.strip()
-        if t in SCENE:
+        if t in ('Brazil', 'Korea', 'Asia', 'World', 'Australia', 'Germany', 'France'):
+            for k, v2 in REG_MAP:
+                if k == t and v2 not in out: out.append(v2)
+        elif t in SCENE:
             v = SCENE[t]; out += [x for x in ([v] if t != 'UE' else ['USA', 'EUR']) if x not in out]
+        elif re.fullmatch(r'[UEJWBKFGIS]{2,4}', t):          # códigos GoodTools combinados: (JUE), (UE), (EB)…
+            for ch in t:
+                for x in GOOD[ch]:
+                    if x not in out: out.append(x)
+        elif t in GOOD:
+            for x in GOOD[t]:
+                if x not in out: out.append(x)
     return out
+GOOD = {'U': ['USA'], 'E': ['EUR'], 'J': ['JPN'], 'W': ['EUR', 'USA'], 'B': ['USA'], 'K': ['JPN'], 'F': ['EUR'], 'G': ['EUR'], 'I': ['EUR'], 'S': ['S']}
 GBA_CC = {'P': 'EUR', 'X': 'EUR', 'Y': 'EUR', 'D': 'EUR', 'F': 'EUR', 'I': 'EUR', 'S': 'S', 'E': 'USA', 'J': 'JPN', 'U': 'EUR'}
 N64_CC = {'P': 'EUR', 'X': 'EUR', 'Y': 'EUR', 'D': 'EUR', 'F': 'EUR', 'I': 'EUR', 'S': 'S', 'U': 'EUR', 'E': 'USA', 'J': 'JPN', 'A': 'USA'}
 
@@ -70,7 +81,9 @@ def clean_filename_title(fn):
     return re.sub(r'\s+', ' ', t)
 
 scan = json.load(open(SCAN))
-SYSNAME = {'n64': 'Nintendo - Nintendo 64', 'gba': 'Nintendo - Game Boy Advance', 'gb': 'Nintendo - Game Boy', 'gbc': 'Nintendo - Game Boy Color'}
+SYSNAME = {'n64': 'Nintendo - Nintendo 64', 'gba': 'Nintendo - Game Boy Advance', 'gb': 'Nintendo - Game Boy', 'gbc': 'Nintendo - Game Boy Color',
+           'nes': 'Nintendo - Nintendo Entertainment System', 'sms': 'Sega - Master System - Mark III', 'gg': 'Sega - Game Gear',
+           'md': 'Sega - Mega Drive - Genesis'}
 catalog = {'version': 1, 'systems': {}}
 for sid, sysname in SYSNAME.items():
     nointro = {}
@@ -84,8 +97,9 @@ for sid, sysname in SYSNAME.items():
     groups = {}
     for rel, e in scan.items():
         if e['sys'] != sid: continue
-        fn = os.path.basename(rel)
-        g = nointro.get(e['crc'])
+        if 'crc' not in e: continue
+        fn = os.path.basename(e.get('member') or rel)
+        g = nointro.get(e['crc']) or nointro.get(e.get('crc2', ''))
         if g:
             name = g['name']; title = base_title(name); regs = regions_from_tags(name); verified = True
         else:
@@ -96,6 +110,8 @@ for sid, sysname in SYSNAME.items():
                 cc = (e.get('code') or '')[-1:] if sid == 'gba' else e.get('country', '') if sid == 'n64' else ''
                 r = (GBA_CC if sid == 'gba' else N64_CC).get(cc)
                 if r: regs = [r]
+                if sid == 'md' and e.get('mdreg'):
+                    regs = [x for ch, x in (('E', 'EUR'), ('U', 'USA'), ('J', 'JPN')) if ch in e['mdreg']]
             if not regs: regs = ['?']
         langs = re.findall(r'\(((?:[A-Z][a-z](?:-[A-Z][a-z])?,?)+)\)', name)
         tags = re.findall(r'\(([^)]*)\)', name)
@@ -103,6 +119,7 @@ for sid, sysname in SYSNAME.items():
         v = {'file': rel.replace('\\', '/'), 'size': e['size'], 'crc': e['crc'], 'name': name, 'regions': regs,
              'rev': rev_of(name, e.get('rev')), 'langs': langs[0] if langs else None, 'tags': extra, 'verified': verified,
              'fmt': e.get('fmt')}
+        if e.get('arc'): v.update(arc=e['arc'], member=e['member'], usize=e.get('usize'))
         key = norm(title)
         if any(x['crc'] == e['crc'] for x in groups.get(key, {}).get('versions', [])): continue   # copia idéntica
         gg = groups.setdefault(key, {'title': title, 'versions': [], 'year': None, 'dev': None, 'pub': None, 'genre': None, 'players': None})

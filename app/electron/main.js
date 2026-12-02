@@ -113,9 +113,11 @@ ipcMain.handle('rom:download', async (_e, { sys, version }) => {
   if (downloading.has(key)) return downloading.get(key);
   const job = (async () => {
     // Ficheros a bajar: la ROM; en MAME, el set, sus CHD y sus dependencias (padre, BIOS)
+    // ROM comprimida (.zip / .7z): se baja el comprimido, se saca la ROM y se borra el comprimido
+    const arc = !version.mame && version.arc;
     const files = version.mame
       ? [...version.files, ...(version.deps || []).map(d => `${d}.zip`)].map(f => ({ f, dst: path.join(sys, f) }))
-      : [{ f: null, dst: path.join(sys, path.basename(version.file)) }];
+      : [{ f: null, dst: path.join(sys, arc ? `.${version.id}.${version.arc}` : path.basename(version.file)) }];
     const total = version.size || 0; let doneBytes = 0;
     for (const it of files) {
       const dst = path.join(store.libraryDir(), it.dst);
@@ -123,6 +125,13 @@ ipcMain.handle('rom:download', async (_e, { sys, version }) => {
       const q = { sys, v: version.id }; if (it.f) q.f = it.f;
       await net.download('rom', q, dst, (got) => send('rom:progress', { key, got: doneBytes + got, total }));
       try { doneBytes += fs.statSync(dst).size; } catch (e) { /* nada */ }
+    }
+    if (arc) {
+      const archive = path.join(store.libraryDir(), files[0].dst);
+      send('rom:progress', { key, got: total, total, phase: 'extract' });
+      await emu.extractMember(archive, version.member, path.join(store.libraryDir(), sys));
+      fs.rmSync(archive, { force: true });
+      files[0].dst = path.join(sys, path.basename(version.member));
     }
     store.update(s => {
       s.downloaded = s.downloaded || {};

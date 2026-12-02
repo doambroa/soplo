@@ -2,7 +2,7 @@
 
 Tu colección de ROMs con una interfaz propia: eliges consola, ves su catálogo en cartuchos, pulsas un juego y se descarga y se abre en su emulador. Lo que no está descargado sale en gris; lo descargado, en color.
 
-Por ahora: **Nintendo 64**, **Game Boy Advance** (con la opción «Mostrar juegos de GB» para Game Boy y Game Boy Color) y **MAME**.
+Por ahora: **Nintendo 64**, **Game Boy Advance** (con la opción «Mostrar juegos de GB» para Game Boy y Game Boy Color), **NES**, **Master System**, **Game Gear**, **Mega Drive** y **MAME**. Las ROMs pueden estar sueltas o en .zip/.7z: se identifican sin descomprimir y la app las descomprime al bajarlas.
 
 Usa las mismas cuentas que GameVault: entras con tu usuario y contraseña de GameVault.
 
@@ -33,7 +33,7 @@ En MAME: Esc sale y Tab abre su menú (ahí se cambian los controles de cada rec
 ## Cómo está montado
 
 ```
-app/      Aplicación de escritorio (Electron + React). Usa RetroArch para N64/GBA/GB/GBC y MAME 0.247 para recreativas.
+app/      Aplicación de escritorio (Electron + React). Usa RetroArch para las consolas y MAME 0.247 para recreativas.
 server/   API en PHP para el Apache de XAMPP: catálogo, descarga de ROMs (reanudable) y de los emuladores.
 tools/    Scripts que generan el catálogo a partir de las ROMs (una sola vez, o cuando añadas juegos).
 ```
