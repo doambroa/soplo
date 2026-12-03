@@ -258,3 +258,7 @@ a{color:var(--cyan);text-decoration:none}
 .typed small{font-family:var(--font-m);font-size:12px;color:var(--text-2)}
 .typed.fade{opacity:0}
 @keyframes typedIn{from{transform:translate(-50%,-50%) scale(.94);opacity:.5}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+
+/* Lomos de verdad (LaunchBox): la imagen marca el ancho */
+.spine.real{width:auto;min-width:24px;background:#111 !important}
+.spine-real{display:block;height:300px;width:auto;max-width:70px}

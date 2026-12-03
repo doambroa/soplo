@@ -1,6 +1,8 @@
 """Junta catálogo + descripciones + portadas + particularidades → catalog.json definitivo (y .gz)."""
 import json, sys, os, re, gzip
 CAT, DESC, MEDIA, NOTES, OUT = sys.argv[1:6]
+# lomos.json (match_spines.py): juegos con lomo de LaunchBox ya bajado al servidor
+SPINES = {(x['sys'], x['id']) for x in json.load(open(sys.argv[6]))} if len(sys.argv) > 6 and os.path.exists(sys.argv[6]) else set()
 cat = json.load(open(CAT)); desc = json.load(open(DESC)) if os.path.exists(DESC) else {}
 notes = json.load(open(NOTES))
 GEN = {'Platform': 'Plataformas', 'Sports': 'Deportes', 'Role-playing (RPG)': 'Rol', 'Racing': 'Carreras', 'Action': 'Acción', 'Puzzle': 'Puzle',
@@ -18,6 +20,7 @@ for sid, games in cat['systems'].items():
             t = re.sub(r'\s+([,.;:])', r'\1', re.sub(r'\s{2,}', ' ', t)).strip()
             g['desc'] = {**d, 'text': t}
         m = {k: os.path.exists(f'{MEDIA}/{sid}/{g["id"]}.{k}.webp') for k in ('box', 'snap')}
+        if (sid, g['id']) in SPINES: m['spine'] = True
         if any(m.values()): g['media'] = m
         for v in g['versions']:
             n = []

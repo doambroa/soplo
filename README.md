@@ -40,7 +40,7 @@ tools/    Scripts que generan el catálogo a partir de las ROMs (una sola vez, o
 
 - Los emuladores no van en el instalador: se bajan del servidor la primera vez que juegas a cada consola.
 - Las ROMs se identifican por su CRC con las listas No-Intro; si un fichero no coincide con ningún volcado original, la ficha lo avisa.
-- Portadas: [libretro-thumbnails](https://github.com/libretro-thumbnails). Descripciones: Wikipedia. Se descargan una vez y se sirven desde tu servidor.
+- Portadas: [libretro-thumbnails](https://github.com/libretro-thumbnails). Lomos de las cajas: [LaunchBox Games DB](https://gamesdb.launchbox-app.com/) (se guardan también en la carpeta de imágenes de cada consola, en `.../imgs/lomos`). Descripciones: Wikipedia. Se descargan una vez y se sirven desde tu servidor.
 
 ### Servidor
 

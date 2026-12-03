@@ -9,11 +9,13 @@ function Spine({ g, server, have, onPick, offline }) {
   const h = hue(g.title);
   const img = g.media?.box ? mediaUrl(server, g._sys, g.id, 'box') : null;
   return (
-    <button className={`spine ${!have && offline ? 'off' : ''} ${have ? 'have' : ''}`} onClick={onPick} onFocus={onPick} data-nav title={g.title}
+    <button className={`spine ${!have && offline ? 'off' : ''} ${have ? 'have' : ''} ${g.media?.spine ? 'real' : ''}`} onClick={onPick} onFocus={onPick} data-nav title={g.title}
       style={{ background: `linear-gradient(180deg,hsl(${h} 45% 34%),hsl(${(h + 40) % 360} 40% 16%))` }}>
-      {img && <span className="spine-art" style={{ backgroundImage: `url("${img}")` }} />}
-      <span className="spine-band" />
-      <span className="spine-title">{g.title}</span>
+      {g.media?.spine ? <img className="spine-real" src={mediaUrl(server, g._sys, g.id, 'spine')} alt="" /> : (<>
+        {img && <span className="spine-art" style={{ backgroundImage: `url("${img}")` }} />}
+        <span className="spine-band" />
+        <span className="spine-title">{g.title}</span>
+      </>)}
     </button>
   );
 }
@@ -55,7 +57,7 @@ export default function Shelf({ list, server, local, progress, onOpen, consoles,
       <div className="shelf" onWheel={onWheel}>
         <div className="shelf-side left">{left.map((x, k) => <Spine key={x._sys + x.id} g={x} server={server} have={isLocal(x)} offline={offline} onPick={() => setSel(i - left.length + k)} />)}</div>
         <button ref={front} className={`shelf-front ${!have && offline ? 'off' : ''}`} onClick={() => onOpen(g)} data-nav title={`Abrir ${g.title}`}>
-          {img ? <img src={img} alt="" /> : <span className="ph" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>{g.title}</span>}
+          {img ? <img key={g._sys + g.id} src={img} alt="" /> : <span className="ph" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>{g.title}</span>}
           {prog && <span className="prog"><i style={{ width: `${prog.total ? (prog.got / prog.total) * 100 : 5}%` }} /></span>}
         </button>
         <div className="shelf-side right">{right.map((x, k) => <Spine key={x._sys + x.id} g={x} server={server} have={isLocal(x)} offline={offline} onPick={() => setSel(i + 1 + k)} />)}</div>
