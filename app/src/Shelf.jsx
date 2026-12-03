@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Flag, shownRegion, defaultVersion, fmtSize, mediaUrl, hue } from './lib';
+import { Flag, shownRegion, regionsOf, defaultVersion, fmtSize, mediaUrl, hue } from './lib';
 
 // Vista «Estantería»: las cajas de pie como en una balda; la elegida se ve de frente y el resto de canto.
 // Abajo, la fila de consolas para cambiar de una a otra.
 const N = 16;   // lomos que se ven a cada lado
 
-function Spine({ g, server, have, onPick }) {
+function Spine({ g, server, have, onPick, offline }) {
   const h = hue(g.title);
   const img = g.media?.box ? mediaUrl(server, g._sys, g.id, 'box') : null;
   return (
-    <button className={`spine ${have ? '' : 'off'}`} onClick={onPick} onFocus={onPick} data-nav title={g.title}
+    <button className={`spine ${!have && offline ? 'off' : ''} ${have ? 'have' : ''}`} onClick={onPick} onFocus={onPick} data-nav title={g.title}
       style={{ background: `linear-gradient(180deg,hsl(${h} 45% 34%),hsl(${(h + 40) % 360} 40% 16%))` }}>
       {img && <span className="spine-art" style={{ backgroundImage: `url("${img}")` }} />}
       <span className="spine-band" />
@@ -18,7 +18,7 @@ function Spine({ g, server, have, onPick }) {
   );
 }
 
-export default function Shelf({ list, server, local, progress, onOpen, consoles, sys, onSystem }) {
+export default function Shelf({ list, server, local, progress, onOpen, consoles, sys, onSystem, offline }) {
   const [sel, setSel] = useState(0);
   const front = useRef(null);
   useEffect(() => { setSel(0); }, [list]);
@@ -53,19 +53,19 @@ export default function Shelf({ list, server, local, progress, onOpen, consoles,
   return (
     <div className="shelf-wrap">
       <div className="shelf" onWheel={onWheel}>
-        <div className="shelf-side left">{left.map((x, k) => <Spine key={x._sys + x.id} g={x} server={server} have={isLocal(x)} onPick={() => setSel(i - left.length + k)} />)}</div>
-        <button ref={front} className={`shelf-front ${have ? '' : 'off'}`} onClick={() => onOpen(g)} data-nav title={`Abrir ${g.title}`}>
+        <div className="shelf-side left">{left.map((x, k) => <Spine key={x._sys + x.id} g={x} server={server} have={isLocal(x)} offline={offline} onPick={() => setSel(i - left.length + k)} />)}</div>
+        <button ref={front} className={`shelf-front ${!have && offline ? 'off' : ''}`} onClick={() => onOpen(g)} data-nav title={`Abrir ${g.title}`}>
           {img ? <img src={img} alt="" /> : <span className="ph" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>{g.title}</span>}
           {prog && <span className="prog"><i style={{ width: `${prog.total ? (prog.got / prog.total) * 100 : 5}%` }} /></span>}
         </button>
-        <div className="shelf-side right">{right.map((x, k) => <Spine key={x._sys + x.id} g={x} server={server} have={isLocal(x)} onPick={() => setSel(i + 1 + k)} />)}</div>
+        <div className="shelf-side right">{right.map((x, k) => <Spine key={x._sys + x.id} g={x} server={server} have={isLocal(x)} offline={offline} onPick={() => setSel(i + 1 + k)} />)}</div>
       </div>
       <div className="shelf-plank" />
       <div className="shelf-info">
         <h2>{g.title}</h2>
         <p>
-          <span style={{ display: 'inline-flex', gap: 4, verticalAlign: -1 }}>{[...new Set(g.versions.map(shownRegion))].map(r => <Flag key={r} r={r} />)}</span>
-          {[g.year, g.dev, g.versions.length > 1 && `${g.versions.length} versiones`, have ? 'Descargado' : fmtSize(v.size)].filter(Boolean).map((t, k) => <span key={k}> · {t}</span>)}
+          <span style={{ display: 'inline-flex', gap: 4, verticalAlign: -1 }}>{regionsOf(g).map(r => <Flag key={r} r={r} />)}</span>
+          {[g.year, g.dev, g.versions.length > 1 && `${g.versions.length} versiones`, have ? '✓ En este PC' : offline ? 'Sin conexión' : fmtSize(v.size)].filter(Boolean).map((t, k) => <span key={k}> · {t}</span>)}
           <span className="muted"> · {i + 1} de {list.length.toLocaleString('es-ES')}</span>
         </p>
         <p className="muted">← → para moverte · Intro o A para abrir · la rueda del ratón también pasa cajas</p>

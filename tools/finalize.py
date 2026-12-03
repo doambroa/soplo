@@ -12,7 +12,11 @@ for sid, games in cat['systems'].items():
     for g in games:
         if g.get('genre'): g['genre'] = GEN.get(g['genre'], g['genre'])
         d = desc.get(f'{sid}/{g["id"]}')
-        if d: g['desc'] = d
+        if d:
+            # fuera los paréntesis con japonés/pronunciación que meten las entradillas de Wikipedia
+            t = re.sub(r'\s*\([^()]*[\u3040-\u30ff\u4e00-\u9fff\uff00-\uffef][^()]*\)', '', d['text'])
+            t = re.sub(r'\s+([,.;:])', r'\1', re.sub(r'\s{2,}', ' ', t)).strip()
+            g['desc'] = {**d, 'text': t}
         m = {k: os.path.exists(f'{MEDIA}/{sid}/{g["id"]}.{k}.webp') for k in ('box', 'snap')}
         if any(m.values()): g['media'] = m
         for v in g['versions']:

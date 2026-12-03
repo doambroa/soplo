@@ -26,7 +26,7 @@ function RegionPicker({ sides, side, count, onPick }) {
   );
 }
 
-export default function GamePanel({ sys, game, server, local, progress, prefs, emuProgress, running, onClose, onToast, onLaunched }) {
+export default function GamePanel({ sys, game, server, local, progress, prefs, emuProgress, running, onClose, onToast, onLaunched, offline }) {
   const key = `${sys}/${game.id}`;
   const sides = sidesOf(game);
   const pref = prefs[key] || {};
@@ -172,7 +172,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
               <button className="btn btn-secondary btn-lg" onClick={remove} aria-label="Borrar la copia descargada" title="Borrar la copia descargada"><Trash2 size={16} /></button>
             </div>
           ) : (
-            <button className="btn btn-primary btn-lg" onClick={download} autoFocus><Download size={17} /> Descargar · {fmtSize(version.size)}</button>
+            <button className="btn btn-primary btn-lg" onClick={download} autoFocus disabled={offline}><Download size={17} /> {offline ? 'Sin conexión con el servidor' : `Descargar · ${fmtSize(version.size)}`}</button>
           )}
           {!version.verified && sys !== 'mame' && <p className="muted" style={{ display: 'flex', gap: 6 }}><Info size={14} /> Esta ROM no coincide con ningún volcado original conocido: puede estar modificada.</p>}
         </div>

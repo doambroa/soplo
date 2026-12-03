@@ -36,7 +36,8 @@ def regions_from_tags(name):
             for k, v in REG_MAP:
                 if part == k and v not in out: out.append(v)
     return out
-SCENE = {'E': 'EUR', 'U': 'USA', 'UE': 'USA', 'S': 'S', 'J': 'JPN', 'EU': 'EUR', 'Spain': 'S', 'Europe': 'EUR', 'USA': 'USA', 'Japan': 'JPN', 'JU': 'USA'}
+SCENE = {'E': 'EUR', 'U': 'USA', 'UE': 'USA', 'S': 'S', 'J': 'JPN', 'EU': 'EUR', 'Spain': 'S', 'Europe': 'EUR', 'USA': 'USA', 'Japan': 'JPN', 'JU': 'USA',
+         'FR': 'EUR', 'DE': 'EUR', 'IT': 'EUR', 'ES': 'S', 'NL': 'EUR', 'UK': 'EUR', 'PAL': 'EUR', 'JAP': 'JPN', 'JP': 'JPN', 'US': 'USA'}
 def regions_from_filename(fn):
     out = []
     for t in re.findall(r'[\(\[]([^\)\]]*)[\)\]]', fn):
@@ -123,6 +124,12 @@ for sid, sysname in SYSNAME.items():
              'rev': rev_of(name, e.get('rev')), 'langs': langs[0] if langs else None, 'tags': extra, 'verified': verified,
              'fmt': e.get('fmt')}
         if e.get('arc'): v.update(arc=e['arc'], member=e['member'], usize=e.get('usize'))
+        code = e.get('code') or ''
+        if sid == 'n64' and len(code) == 4 and 'kiosk' not in name.lower() and re.fullmatch(r'[A-Z0-9]{2}', code[1:3]) and code[1:3] not in ('00', 'XX', '  ') \
+                and ((sid == 'n64' and code[0] in 'NCDE') or (sid == 'gba' and code[0] in 'ABUVK')):
+            if 'kiosk' in name.lower(): code = ''
+            mq = sid == 'n64' and (('master quest' in name.lower()) or (code[1:3] == 'ZL' and e.get('rev') == 15))
+            v['cid'] = code[1:3] + ('-mq' if mq else '')
         key = norm(title)
         if e.get('file'):   # set «GoodMerged»: todo lo que va en el mismo 7z es el mismo juego (también la versión japonesa)
             key = norm(base_title(clean_filename_title(os.path.basename(e['file']))))
@@ -132,6 +139,22 @@ for sid, sysname in SYSNAME.items():
         gg['versions'].append(v)
         for f, k in (('releaseyear', 'year'), ('developer', 'dev'), ('publisher', 'pub'), ('genre', 'genre'), ('users', 'players')):
             if not gg[k] and meta[f].get(e['crc']): gg[k] = meta[f][e['crc']]
+    # juntar grupos con el mismo id de cabecera (p. ej. Banjo-Kazooie y «Banjo to Kazooie no Daibouken»)
+    owner = {}
+    for key in list(groups):
+        for v in groups[key]['versions']:
+            c = v.get('cid')
+            if not c: continue
+            if c in owner and owner[c] != key and owner[c] in groups and key in groups:
+                dst = groups[owner[c]]; src = groups.pop(key)
+                for x in src['versions']:
+                    if not any(y['crc'] == x['crc'] for y in dst['versions']): dst['versions'].append(x)
+                for k2 in ('year', 'dev', 'pub', 'genre', 'players'):
+                    dst[k2] = dst[k2] or src[k2]
+                for x in src['versions']:
+                    if x.get('cid'): owner.setdefault(x['cid'], owner[c])
+                break
+            owner.setdefault(c, key)
     out = []
     for key, gg in sorted(groups.items(), key=lambda kv: kv[1]['title'].lower()):
         vs = gg['versions']
@@ -144,8 +167,9 @@ for sid, sysname in SYSNAME.items():
         vs.sort(key=score, reverse=True)
         for i, v in enumerate(vs): v['id'] = f'{key}-{i}'
         # título: el de la versión europea verificada; si no, la americana; si no, la que haya
-        for want in (('EUR', 'S'), ('USA',)):
-            hit = next((v for v in vs if v['verified'] and any(r in want for r in v['regions'])), None)
+        for want in (('S',), ('EUR',), ('USA',)):
+            cand = [v for v in vs if v['verified'] and any(r in want for r in v['regions'])]
+            hit = next((v for v in cand if re.search(r'\((Spain|Europe|World|USA)[,)]', v['name'])), None) or (cand[0] if cand else None)
             if hit: gg['title'] = base_title(hit['name']); break
         gid = key
         out.append({'id': gid, 'title': gg['title'], 'year': gg['year'], 'dev': gg['dev'] or gg['pub'], 'genre': gg['genre'],

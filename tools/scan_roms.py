@@ -21,6 +21,8 @@ SYSTEMS = {
 # Sets «GoodMerged»: un 7z por juego con todas sus versiones dentro → una entrada por cada ROM de dentro
 MULTI = {'snes'}
 ARCHIVES = ('zip', '7z')
+import re
+IGNORE = re.compile(os.environ.get('SCAN_IGNORE', r'biohazard'), re.I)   # carpetas que no entran (aún a medio bajar, etc.)
 ext = lambda f: f.rsplit('.', 1)[-1].lower() if '.' in f else ''
 
 def to_z64(b, mode):
@@ -53,6 +55,7 @@ for sysid, (d, exts) in SYSTEMS.items():
             x = ext(f)
             if x not in exts and x not in ARCHIVES: continue
             p = os.path.join(root, f); rel = os.path.relpath(p, R).replace('\\', '/')
+            if IGNORE.search(rel): continue
             st = os.stat(p)
             if rel in db and db[rel]['size'] == st.st_size and db[rel]['mtime'] == int(st.st_mtime): continue
             if time.time() - T0 > LIMIT:
@@ -94,6 +97,10 @@ for sysid, (d, exts) in SYSTEMS.items():
             except Exception as ex:
                 e['error'] = str(ex)[:120]
             db[rel] = e
+    # fuera lo que ya no existe (movido, borrado) o lo que ahora se ignora
+    for k in [k for k, v in db.items() if v['sys'] == sysid]:
+        rel = db[k].get('file') or k
+        if IGNORE.search(rel) or not os.path.exists(os.path.join(R, rel)): del db[k]
     json.dump(db, open(OUT, 'w'))
     print(sysid, sum(1 for v in db.values() if v['sys'] == sysid), flush=True)
 print('ROMs leídas:', len(db))

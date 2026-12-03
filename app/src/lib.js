@@ -35,6 +35,8 @@ export function defaultSide(game) {
   return ['EUR', 'USA', 'JPN', 'S', '?'].find(x => sides.includes(x)) || sides[0];
 }
 export function defaultVersion(game, side) { return versionsIn(game, side || defaultSide(game))[0] || game.versions[0]; }
+// Todas las regiones que tiene un juego, en el orden de preferencia (para las banderitas del catálogo)
+export const regionsOf = (game) => REGION_ORDER.filter(r => game.versions.some(v => v.regions.includes(r)));
 // Región que se enseña de una versión (S antes que EUR)
 export const shownRegion = (v) => (v.regions.includes('S') ? 'S' : v.regions[0]);
 

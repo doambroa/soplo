@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library } from 'lucide-react';
+import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library, Check, WifiOff } from 'lucide-react';
 import GamePanel from './GamePanel';
 import Shelf from './Shelf';
 import { ControlsPage } from './Controls';
-import { Flag, shownRegion, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
+import { Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
 import { useGamepadNav } from './gamepad';
 
 const CONSOLES = [
@@ -59,7 +59,7 @@ function Login({ settings, onDone }) {
   );
 }
 
-function Cart({ sys, game, server, local, progress, selected, onOpen }) {
+function Cart({ sys, game, server, local, progress, selected, onOpen, offline }) {
   const v = defaultVersion(game);
   const have = game.versions.some(x => local[`${sys}/${x.id}`]);
   const prog = game.versions.map(x => progress[`${sys}/${x.id}`]).find(p => p && !p.done && !p.error);
@@ -67,15 +67,16 @@ function Cart({ sys, game, server, local, progress, selected, onOpen }) {
   const h = hue(game.title);
   const sysTag = game._sys && game._sys !== sys ? game._sys.toUpperCase() : null;
   return (
-    <button className={`cart ${have ? '' : 'off'} ${selected ? 'sel' : ''}`} onClick={() => onOpen(game)} data-nav title={game.title}>
+    <button className={`cart ${have ? 'have' : ''} ${!have && offline ? 'off' : ''} ${selected ? 'sel' : ''}`} onClick={() => onOpen(game)} data-nav title={have ? `${game.title} · en este PC` : offline ? `${game.title} · sin conexión: no se puede bajar ahora` : game.title}>
       <span className="cart-body">
         <span className="cart-label" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>
           {game.media?.box && imgOk ? <img src={mediaUrl(server, game._sys || sys, game.id, 'box')} alt="" loading="lazy" onError={() => setImgOk(false)} /> : <span className="ph">{game.title}</span>}
-          {!have && !prog && <span className="dl-ico"><Download size={13} /></span>}
+          {!have && !prog && <span className="dl-ico" title="Se descarga al jugar"><Download size={13} /></span>}
+          {have && <span className="dl-ico ok" title="En este PC"><Check size={13} /></span>}
           {prog && <span className="prog"><i style={{ width: `${prog.total ? (prog.got / prog.total) * 100 : 5}%` }} /></span>}
         </span>
         <span className="cart-foot">
-          <span className="flags">{[...new Set(game.versions.map(shownRegion))].slice(0, 3).map(r => <Flag key={r} r={r} h={9} />)}{game.versions.length > 1 && <span>×{game.versions.length}</span>}</span>
+          <span className="flags">{regionsOf(game).slice(0, 4).map(r => <Flag key={r} r={r} h={9} />)}{game.versions.length > 1 && <span>×{game.versions.length}</span>}</span>
           <span>{sysTag ? <span className="badge">{sysTag}</span> : game.year || ''}</span>
         </span>
       </span>
@@ -84,8 +85,45 @@ function Cart({ sys, game, server, local, progress, selected, onOpen }) {
   );
 }
 
-function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen, onSystem }) {
+// Buscar escribiendo directamente sobre el catálogo: lo que tecleas sale en grande y filtra al momento.
+// Tras 1,5 s sin teclear se desvanece; lo siguiente que escribas empieza una búsqueda nueva. Esc la borra.
+const TYPE_MS = 1500;
+function useTypeSearch(q, setQ) {
+  const [st, setSt] = useState({ show: false, fading: false });
+  const timers = useRef([]);
+  const active = useRef(false);
+  const qRef = useRef(q); qRef.current = q;
+  useEffect(() => {
+    const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+    const arm = () => {
+      clear();
+      timers.current.push(setTimeout(() => setSt({ show: true, fading: true }), TYPE_MS));
+      timers.current.push(setTimeout(() => { active.current = false; setSt({ show: false, fading: false }); }, TYPE_MS + 260));
+    };
+    const h = (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (document.querySelector('.jp-panel, .modal')) return;
+      const t = document.activeElement;
+      if (t && /INPUT|SELECT|TEXTAREA/.test(t.tagName)) return;
+      if (e.key === 'Escape') { if (qRef.current) { setQ(''); active.current = false; clear(); setSt({ show: false, fading: false }); } return; }
+      if (e.key === 'Backspace') {
+        if (!active.current) return;
+        e.preventDefault(); setQ(x => x.slice(0, -1)); setSt({ show: true, fading: false }); arm(); return;
+      }
+      if (e.key.length !== 1 || (e.key === ' ' && !active.current)) return;
+      e.preventDefault();
+      if (!active.current) { active.current = true; setQ(e.key); } else setQ(x => x + e.key);
+      setSt({ show: true, fading: false }); arm();
+    };
+    window.addEventListener('keydown', h);
+    return () => { window.removeEventListener('keydown', h); clear(); };
+  }, []);
+  return st;
+}
+
+function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen, onSystem, offline }) {
   const [q, setQ] = useState('');
+  const typed = useTypeSearch(q, setQ);
   const [limit, setLimit] = useState(120);
   const showGB = settings.showGB; const only = settings.onlyDownloaded; const view = settings.view;
   const all = useMemo(() => {
@@ -109,7 +147,7 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
   return (
     <div className="page">
       <div className="page-header">
-        <div><h1 className="page-title">{name}</h1><p className="page-sub">{all.length.toLocaleString('es-ES')} juegos · {nLocal} descargados{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
+        <div><h1 className="page-title">{name}</h1><p className="page-sub">{offline && <span style={{ color: 'var(--gold)' }}><WifiOff size={12} style={{ verticalAlign: -1 }} /> Sin conexión: solo se puede jugar a lo descargado · </span>}{all.length.toLocaleString('es-ES')} juegos · {nLocal} descargados{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
         <div className="page-actions">
           {sys === 'gba' && <label className="check"><input type="checkbox" checked={showGB} onChange={e => set({ showGB: e.target.checked })} /> Mostrar juegos de GB</label>}
           <label className="search"><Search size={14} /><input placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" /></label>
@@ -124,33 +162,34 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
           </div>
         </div>
       </div>
+      {typed.show && <div className={`typed ${typed.fading ? 'fade' : ''}`} aria-live="polite"><span>{q || ' '}</span><small>{list.length.toLocaleString('es-ES')} juego{list.length === 1 ? '' : 's'}</small></div>}
       {list.length === 0 && <div className="empty">{only ? 'Aún no has descargado ninguno. Pulsa un juego en gris para bajarlo.' : 'No hay juegos con ese nombre.'}</div>}
       {view === 'shelf' ? (
-        <Shelf list={list} server={settings.server} local={local} progress={progress} onOpen={(x) => onOpen(x, x._sys)} consoles={CONSOLES} sys={sys} onSystem={onSystem} />
+        <Shelf list={list} server={settings.server} local={local} progress={progress} offline={offline} onOpen={(x) => onOpen(x, x._sys)} consoles={CONSOLES} sys={sys} onSystem={onSystem} />
       ) : view === 'list' ? (
         <div className="list">
           {list.slice(0, limit).map(g => {
             const have = g.versions.some(v => local[`${g._sys}/${v.id}`]);
             return (
-              <button key={g._sys + g.id} className={`list-row ${have ? '' : 'off'}`} onClick={() => onOpen(g)} data-nav>
-                {g.media?.box ? <img src={mediaUrl(settings.server, g._sys, g.id, 'box')} alt="" loading="lazy" style={have ? null : { filter: 'grayscale(1)', opacity: .5 }} /> : <span />}
+              <button key={g._sys + g.id} className={`list-row ${!have && offline ? 'off' : ''}`} onClick={() => onOpen(g)} data-nav>
+                {g.media?.box ? <img src={mediaUrl(settings.server, g._sys, g.id, 'box')} alt="" loading="lazy" style={!have && offline ? { filter: 'grayscale(1)', opacity: .5 } : null} /> : <span />}
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.title} {g._sys !== sys && <span className="badge">{g._sys.toUpperCase()}</span>}</span>
-                <span style={{ display: 'flex', gap: 5 }}>{[...new Set(g.versions.map(shownRegion))].map(r => <Flag key={r} r={r} />)}</span>
-                <span className="muted">{have ? 'Descargado' : fmtSize(defaultVersion(g).size)}</span>
+                <span style={{ display: 'flex', gap: 5 }}>{regionsOf(g).map(r => <Flag key={r} r={r} />)}</span>
+                <span className="muted" style={have ? { color: 'var(--green)' } : null}>{have ? '✓ En este PC' : fmtSize(defaultVersion(g).size)}</span>
               </button>
             );
           })}
         </div>
       ) : (
         <div className="carts">
-          {list.slice(0, limit).map(g => <Cart key={g._sys + g.id} sys={g._sys} game={g} server={settings.server} local={local} progress={progress} selected={selected && selected.game.id === g.id && selected.sys === g._sys} onOpen={(x) => onOpen(x, x._sys)} />)}
+          {list.slice(0, limit).map(g => <Cart key={g._sys + g.id} sys={g._sys} game={g} server={settings.server} local={local} progress={progress} offline={offline} selected={selected && selected.game.id === g.id && selected.sys === g._sys} onOpen={(x) => onOpen(x, x._sys)} />)}
         </div>
       )}
     </div>
   );
 }
 
-function HomePage({ catalog, settings, local, progress, onSystem, onOpen }) {
+function HomePage({ catalog, settings, local, progress, onSystem, onOpen, offline }) {
   const [hist, setHist] = useState([]);
   useEffect(() => { window.soplo.game.history().then(setHist); }, []);
   const recent = [];
@@ -177,7 +216,7 @@ function HomePage({ catalog, settings, local, progress, onSystem, onOpen }) {
       </div>
       {recent.length > 0 && (<>
         <h2 className="section-title">Seguir jugando</h2>
-        <div className="recent">{recent.map(r => <Cart key={r.sys + r.game.id} sys={r.sys} game={r.game} server={settings.server} local={local} progress={progress} onOpen={(g) => onOpen(g, r.sys)} />)}</div>
+        <div className="recent">{recent.map(r => <Cart key={r.sys + r.game.id} sys={r.sys} game={r.game} server={settings.server} local={local} progress={progress} offline={offline} onOpen={(g) => onOpen(g, r.sys)} />)}</div>
       </>)}
     </div>
   );
@@ -239,13 +278,20 @@ export default function App() {
   const [emuStatus, setEmuStatus] = useState({});
   const [emuProgress, setEmuProgress] = useState(null);
   const [running, setRunning] = useState(false);
+  const [offline, setOffline] = useState(false);
+  // ¿llega el servidor? (cada minuto). Sin conexión, lo no descargado sale en gris porque de verdad no se puede jugar
+  useEffect(() => {
+    if (!settings?.loggedIn) return;
+    const check = () => window.soplo.auth.me().then(r => setOffline(!!(r && r.offline))).catch(() => setOffline(true));
+    check(); const t = setInterval(check, 60000); return () => clearInterval(t);
+  }, [settings?.loggedIn]);
   const mainRef = useRef(null);
 
   const showToast = useCallback((msg, err) => { setToast({ msg: String(msg).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), err }); setTimeout(() => setToast(null), 4000); }, []);
   useEffect(() => { window.soplo.settings.get().then(setSettings); window.soplo.emu.status().then(setEmuStatus); }, []);
   const loadCatalog = useCallback(async (refresh) => {
     setError('');
-    try { const r = await window.soplo.catalog.get({ refresh }); setCatalog(r.catalog); setLocal(r.local); if (r.offline) showToast('Sin conexión: ves la copia guardada', true); }
+    try { const r = await window.soplo.catalog.get({ refresh }); setCatalog(r.catalog); setLocal(r.local); if (r.offline) { setOffline(true); showToast('Sin conexión: ves la copia guardada', true); } }
     catch (e) { setError(String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); window.soplo.settings.get().then(setSettings); }
   }, []);
   useEffect(() => { if (settings?.loggedIn && !catalog) loadCatalog(); }, [settings?.loggedIn]);
@@ -295,8 +341,8 @@ export default function App() {
               <div className="page"><div className="card"><p className="error">{error}</p><div><button className="btn btn-primary btn-md" onClick={() => loadCatalog(true)}><RefreshCw size={14} /> Reintentar</button></div></div></div>
             ) : !catalog ? (
               <div className="empty"><Loader2 className="spin" /> Cargando el catálogo…</div>
-            ) : page === 'home' ? <HomePage catalog={catalog} settings={settings} local={local} progress={progress} onSystem={id => setPage('sys:' + id)} onOpen={open} />
-              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} onSystem={id => setPage('sys:' + id)} />
+            ) : page === 'home' ? <HomePage catalog={catalog} settings={settings} local={local} progress={progress} offline={offline} onSystem={id => setPage('sys:' + id)} onOpen={open} />
+              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} onSystem={id => setPage('sys:' + id)} offline={offline} />
                 : page === 'controls' ? <ControlsPage />
                   : <SettingsPage settings={settings} setSettings={setSettings} emuStatus={emuStatus} onLogout={logout} onToast={showToast} />}
           </main>
@@ -304,7 +350,7 @@ export default function App() {
       )}
       {selected && settings.loggedIn && (
         <GamePanel key={selected.sys + selected.game.id} sys={selected.sys} game={selected.game} server={settings.server} local={local} progress={progress}
-          prefs={prefs} emuProgress={emuProgress} running={running} onToast={showToast} onLaunched={() => setRunning(true)}
+          prefs={prefs} emuProgress={emuProgress} running={running} onToast={showToast} onLaunched={() => setRunning(true)} offline={offline}
           onClose={() => setSelected(null)} />
       )}
       {toast && <div className={`toast ${toast.err ? 'err' : ''}`} role="status">{toast.msg}</div>}
