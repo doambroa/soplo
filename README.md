@@ -44,7 +44,7 @@ tools/    Scripts que generan el catálogo a partir de las ROMs (una sola vez, o
 
 ### Versión web (dentro de GameVault)
 
-El mismo catálogo se puede jugar desde el navegador en `/soplo/web/`, y GameVault lo muestra en su apartado **Jugar** cuando tienes la sesión iniciada. Usa [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) con los mismos núcleos de libretro (en arcade, FBNeo: solo funcionan los juegos que FBNeo soporta). Las partidas se guardan en el servidor, por cuenta, y la memoria de cartucho (SRAM) se comparte con la app de escritorio.
+El mismo catálogo se puede jugar desde el navegador en `/soplo/web/`, y GameVault lo muestra en su apartado **Jugar** cuando tienes la sesión iniciada. Usa [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) con los mismos núcleos de libretro (en arcade, FBNeo: solo funcionan los juegos que FBNeo soporta). Las partidas se guardan en el propio navegador; desde la barra del emulador se exportan e importan (y ahí, en Ajustes → Shaders, están los filtros CRT). En N64 va con la resolución interna baja porque en el navegador no hay recompilador.
 
 ```
 cd app

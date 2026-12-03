@@ -54,6 +54,7 @@ export function versionLabel(v, sys) {
 }
 export const fmtSize = (b) => (!b ? '' : b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB');
 export function fmtWhen(iso) {
+  if (!iso) return '';
   const d = new Date(iso); const now = new Date();
   const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === now.toDateString()) return 'hoy ' + hm;

@@ -133,7 +133,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
                   {s.thumb ? <img src={s.thumb} alt="" /> : null}
                   <span>{s.id === 'auto' ? 'Continuar donde lo dejaste' : s.label}</span>
                   <span className="when">{fmtWhen(s.at)}</span>
-                  {s.old && <button className="btn btn-ghost btn-sm" aria-label="Borrar esta sesión" onClick={(e) => { e.preventDefault(); window.soplo.game.deleteSave({ sys, game, version, save: s.id }).then(setSaves); }}><Trash2 size={13} /></button>}
+                  {(s.old || s.del) && <button className="btn btn-ghost btn-sm" aria-label="Borrar esta partida" onClick={(e) => { e.preventDefault(); window.soplo.game.deleteSave({ sys, game, version, save: s.id }).then(setSaves); }}><Trash2 size={13} /></button>}
                 </label>
               ))}
               <label className={`save ${save === 'none' ? 'on' : ''}`}>
@@ -141,7 +141,9 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
                 <span>{saves.length ? 'Empezar sin cargar partida' : 'Todavía no hay partidas: empieza de cero'}</span>
               </label>
             </div>
-            {saves.length > 0 && <p className="muted">Las partidas del propio juego (las de la pila del cartucho) se cargan siempre{isWeb() ? ' y se guardan con tu cuenta' : ''}.</p>}
+            {isWeb()
+              ? <p className="muted">Las partidas se guardan en este navegador. Para llevarlas a otro sitio, usa «Exportar/Importar archivo de guardado» en la barra del emulador.</p>
+              : saves.length > 0 && <p className="muted">Las partidas del propio juego (las de la pila del cartucho) se cargan siempre.</p>}
           </div>
         </div>
 

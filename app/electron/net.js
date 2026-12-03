@@ -60,14 +60,4 @@ async function download(action, query, dst, onProgress) {
   return dst;
 }
 // Binarios (partidas del servidor)
-async function getBuffer(action, query) {
-  const r = await fetch(url(action, query), { headers: headers() });
-  if (!r.ok) { const e = new Error(`Error ${r.status}`); e.status = r.status; throw e; }
-  return Buffer.from(await r.arrayBuffer());
-}
-async function putBuffer(action, query, buf) {
-  const r = await fetch(url(action, query), { method: 'POST', headers: headers({ 'Content-Type': 'application/octet-stream' }), body: buf });
-  if (!r.ok) throw new Error(`Error ${r.status}`);
-  return r.json();
-}
-module.exports = { api, download, url, getBuffer, putBuffer };
+module.exports = { api, download, url };

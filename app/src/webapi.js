@@ -1,7 +1,7 @@
 // Soplo en el navegador: la misma interfaz que la app de escritorio, pero en lugar de RetroArch juega con
 // EmulatorJS dentro de la página. Este fichero imita window.soplo (lo que en escritorio da Electron).
 import B from '../electron/buttons.js';
-import { openPlayer } from './player';
+import { openPlayer, saveBase, stateGet, stateDel, STATE_AUTO, STATE_SLOT, THUMB_AUTO, WHEN_AUTO } from './player';
 
 const API = new URL('../api.php', document.baseURI).toString();   // la web vive en /soplo/web/
 const LS = {
@@ -91,16 +91,19 @@ const web = {
         } });
       return { ok: true };
     },
-    async saves({ sys, version }) {
-      try {
-        const r = await api('save_list', { query: { sys, k: saveKey(sys, version) } });
-        return r.states.map(s => ({ id: s.slot === 'auto' ? 'auto' : `slot:${s.slot}`, label: s.slot === 'auto' ? 'Donde lo dejaste' : `Ranura ${s.slot}`, at: s.at,
-          thumb: s.thumb ? apiUrl('save_get', { sys, k: saveKey(sys, version), kind: 'thumb', slot: s.slot, v: Date.parse(s.at) }) : null }));
-      } catch (e) { return []; }
+    async saves({ sys, game, version }) {
+      const base = saveBase(game.title, saveKey(sys, version));
+      const out = [];
+      if (await stateGet(STATE_AUTO(base))) {
+        const png = await stateGet(THUMB_AUTO(base));
+        out.push({ id: 'auto', label: 'Donde lo dejaste', at: (await stateGet(WHEN_AUTO(base))) || null, del: true, thumb: png ? URL.createObjectURL(new Blob([png], { type: 'image/png' })) : null });
+      }
+      if (await stateGet(STATE_SLOT(base))) out.push({ id: 'slot:1', label: 'Partida guardada desde el emulador', at: null, thumb: null, del: true });
+      return out;
     },
     async deleteSave({ sys, game, version, save }) {
-      const slot = save.replace(/^slot:/, '');
-      await api('save_del', { method: 'POST', query: { sys, k: saveKey(sys, version), slot } });
+      const base = saveBase(game.title, saveKey(sys, version));
+      if (save === 'auto') { await stateDel(STATE_AUTO(base)); await stateDel(THUMB_AUTO(base)); await stateDel(WHEN_AUTO(base)); } else await stateDel(STATE_SLOT(base));
       return web.game.saves({ sys, game, version });
     },
     async history() { return LS.get('history', []); },

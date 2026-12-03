@@ -1,5 +1,13 @@
-// Reproductor del navegador: abre EmulatorJS en un marco encima de Soplo, con las partidas guardadas en el servidor.
+// Reproductor del navegador: abre EmulatorJS en un marco encima de Soplo. Las partidas se quedan en este navegador
+// (las de EmulatorJS: la pila del cartucho y su ranura), y se pueden exportar e importar desde su barra.
 // El marco (player.html) lee esta configuración de window.parent.__soploPlayer.
+// Opciones de partida de EmulatorJS: guardar en el navegador y la pila cada 30 s.
+// En N64 se baja la resolución interna y se repiten fotogramas si no llega: en el navegador no hay recompilador y va justo.
+const COMMON = { 'save-state-location': 'browser', 'save-save-interval': '30' };
+const OPTIONS = {
+  n64: { 'mupen64plus-43screensize': '320x240', 'mupen64plus-EnableNativeResFactor': '0', 'mupen64plus-FrameDuping': 'True', 'mupen64plus-MultiSampling': '0',
+    'mupen64plus-txFilterMode': 'None', 'mupen64plus-EnableFBEmulation': 'True', 'mupen64plus-rdp-plugin': 'gliden64', 'mupen64plus-rsp-plugin': 'hle' },
+};
 const CORE = { n64: 'n64', gba: 'gba', gb: 'gb', gbc: 'gb', nes: 'nes', snes: 'snes', sms: 'segaMS', gg: 'segaGG', md: 'segaMD', mame: 'arcade' };
 // RetroPad → índice de EmulatorJS
 const IDX = { b: 0, y: 1, select: 2, start: 3, up: 4, down: 5, left: 6, right: 7, a: 8, x: 9, l: 10, r: 11, l2: 12, r2: 13, l3: 14, r3: 15,
@@ -33,6 +41,28 @@ function ejsControls(sys, binds, buttons) {
   return { 0: p0, 1: padOnly(p0), 2: padOnly(p0), 3: padOnly(p0) };
 }
 
+// ── Partidas en el navegador: la misma base de datos que usa EmulatorJS ─────────
+const DB = 'EmulatorJS-states', STORE = 'states';
+function idb(mode, fn) {
+  return new Promise((resolve) => {
+    if (!window.indexedDB) return resolve(null);
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
+    r.onerror = () => resolve(null);
+    r.onsuccess = () => {
+      try { const q = fn(r.result.transaction([STORE], mode).objectStore(STORE)); q.onsuccess = () => resolve(q.result); q.onerror = () => resolve(null); }
+      catch (e) { resolve(null); }
+    };
+  });
+}
+export const stateGet = (k) => idb('readonly', (st) => st.get(k));
+export const statePut = (k, v) => idb('readwrite', (st) => st.put(v, k));
+export const stateDel = (k) => idb('readwrite', (st) => st.delete(k));
+// nombre con el que EmulatorJS guarda cada juego (quita los mismos caracteres que él)
+export const saveBase = (title, key) => `${title} [${key}]`.replace(/[#<$+%>!`&*'|{}/\\?"=@:^\r\n]/ig, '').trim();
+// la ranura de EmulatorJS («Guardar partida» de su barra) y la nuestra al salir
+export const STATE_SLOT = (b) => b + '.state', STATE_AUTO = (b) => b + ' (auto).state', THUMB_AUTO = (b) => b + ' (auto).png', WHEN_AUTO = (b) => b + ' (auto).at';
+
 let current = null;
 export async function openPlayer(o) {
   if (current) current.close(true);
@@ -59,52 +89,24 @@ export async function openPlayer(o) {
   } else {
     gameUrl = o.romUrl(o.sys, v, (v.member || v.file).split('/').pop());
   }
-  const q = { sys: o.sys, k: o.saveKey };
-  // la pila del cartucho guardada en el servidor (la misma que usa la app de escritorio)
-  let sram = null;
-  try { sram = await o.api('save_get', { query: { ...q, kind: 'sram' }, raw: 'buffer' }); } catch (e) { /* aún no hay */ }
-  const loadState = o.save && o.save !== 'none' ? o.apiUrl('save_get', { ...q, kind: 'state', slot: o.save === 'auto' ? 'auto' : o.save.replace(/^slot:/, ''), v: Date.now() }) : null;
-
-  const upload = (kind, slot, data) => o.api('save_put', { method: 'POST', query: { ...q, kind, ...(slot ? { slot } : {}) }, body: data });
-  let lastSram = null;
-  const hash = (u8) => { let h = 0; for (let i = 0; i < u8.length; i += 7) h = (h * 31 + u8[i]) | 0; return h + ':' + u8.length; };
-  const pushSram = async (ejs) => {
-    try {
-      const d = ejs && ejs.gameManager && ejs.gameManager.getSaveFile(true);
-      if (d && d.length && hash(d) !== lastSram) { await upload('sram', null, d); lastSram = hash(d); }
-    } catch (e) { /* el núcleo no tiene pila */ }
-  };
+  const base = saveBase(o.game.title, o.saveKey);
+  let loadState = null;
+  if (o.save && o.save !== 'none') {
+    const st = await stateGet(o.save === 'auto' ? STATE_AUTO(base) : STATE_SLOT(base));
+    if (st) loadState = URL.createObjectURL(new Blob([st]));
+  }
   const shot = async (ejs) => {
     try { const r = await ejs.takeScreenshot('canvas', 'png', 1); return r.blob ? new Uint8Array(await r.blob.arrayBuffer()) : null; } catch (e) { return null; }
   };
-  let timer = null;
+  // EmulatorJS guarda la pila en IndexedDB solo; esto lo fuerza y espera a que acabe
+  const flushSram = (ejs) => new Promise((res) => {
+    try { ejs.gameManager.saveSaveFiles(); ejs.gameManager.FS.syncfs(false, () => res()); setTimeout(res, 3000); } catch (e) { res(); }
+  });
 
   window.__soploPlayer = {
-    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: o.game.title,
+    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: base, options: { ...COMMON, ...(OPTIONS[o.sys] || {}) },
     controls: ejsControls(o.sys, o.binds || {}, S.buttons || []), dataPath: new URL('ejs/', document.baseURI).toString(),
-    onStart(ejs) {
-      try {
-        if (sram && sram.length) {
-          const p = ejs.gameManager.getSaveFilePath(); const parts = p.split('/'); let cp = '';
-          for (let i = 0; i < parts.length - 1; i++) { if (!parts[i]) continue; cp += '/' + parts[i]; if (!ejs.gameManager.FS.analyzePath(cp).exists) ejs.gameManager.FS.mkdir(cp); }
-          if (ejs.gameManager.FS.analyzePath(p).exists) ejs.gameManager.FS.unlink(p);
-          ejs.gameManager.FS.writeFile(p, sram); ejs.gameManager.loadSaveFiles(); lastSram = hash(sram);
-        }
-      } catch (e) { console.warn('No se pudo cargar la partida de la pila', e); }
-      timer = setInterval(() => pushSram(ejs), 20000);
-      msg('');
-    },
-    async onSaveState(ejs) {
-      msg('Guardando en el servidor…');
-      try { await upload('state', '1', ejs.gameManager.getState()); const s = await shot(ejs); if (s) await upload('thumb', '1', s); msg('Guardado en la ranura 1'); }
-      catch (e) { msg('No se pudo guardar: ' + e.message); }
-      setTimeout(() => msg(''), 2500);
-    },
-    async onLoadState(ejs) {
-      try { const st = await o.api('save_get', { query: { ...q, kind: 'state', slot: '1' }, raw: 'buffer' }); ejs.gameManager.loadState(st); msg('Cargada la ranura 1'); }
-      catch (e) { msg('No hay nada en la ranura 1'); }
-      setTimeout(() => msg(''), 2500);
-    },
+    onStart() { msg(''); },
     requestExit() { current && current.close(); },
   };
 
@@ -115,10 +117,10 @@ export async function openPlayer(o) {
     const ejs = frame.contentWindow && frame.contentWindow.EJS_emulator;
     if (!fast && ejs && ejs.started) {
       msg('Guardando…');
-      await pushSram(ejs);
-      try { await upload('state', 'auto', ejs.gameManager.getState()); const s = await shot(ejs); if (s) await upload('thumb', 'auto', s); } catch (e) { /* sin estado */ }
+      await flushSram(ejs);
+      try { await statePut(STATE_AUTO(base), ejs.gameManager.getState()); await statePut(WHEN_AUTO(base), new Date().toISOString()); const s = await shot(ejs); if (s) await statePut(THUMB_AUTO(base), s); } catch (e) { /* sin estado */ }
     }
-    clearInterval(timer);
+    if (loadState) URL.revokeObjectURL(loadState);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     overlay.remove(); current = null; delete window.__soploPlayer;
     o.onExit && o.onExit();
