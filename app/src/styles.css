@@ -262,3 +262,20 @@ a{color:var(--cyan);text-decoration:none}
 /* Lomos de verdad (LaunchBox): la imagen marca el ancho */
 .spine.real{width:auto;min-width:24px;background:#111 !important}
 .spine-real{display:block;height:300px;width:auto;max-width:70px}
+
+/* Versión web: sin barra de título de ventana */
+html.web{--titlebar:0px}
+html.web .titlebar{display:none}
+html.embed .sidebar-footer{display:none}
+/* Reproductor del navegador */
+.player-overlay{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center}
+.player-box{display:flex;flex-direction:column;background:#000;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.player-overlay.full .player-box{width:100vw;height:100vh;border-radius:0;border:0}
+.player-overlay.win .player-box{width:min(1024px,92vw);height:min(800px,88vh);resize:both;min-width:360px;min-height:300px}
+.player-box:fullscreen{width:100vw;height:100vh}
+.player-bar{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--bg-0);border-bottom:1px solid var(--border);font-size:13px}
+.player-bar b{font-family:var(--font-d);letter-spacing:.06em;text-transform:uppercase}
+.player-msg{flex:1;color:var(--gold);font-size:12px}
+.player-btn{border:1px solid var(--border);background:var(--bg-3);color:var(--text-1);border-radius:6px;padding:4px 10px;font-size:12px}
+.player-btn.exit{background:var(--accent);color:#fff;border-color:var(--accent)}
+.player-frame{flex:1;border:0;width:100%}

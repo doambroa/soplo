@@ -199,6 +199,32 @@ function prepareSave(sys, version, save) {
   }
 }
 
+// ── Pila del cartucho compartida con el servidor (la misma que usa Soplo en el navegador) ──
+const sramKey = (version) => (version.crc || '').replace(/[^A-Za-z0-9_-]/g, '');
+const sramFile = (sys, version) => path.join(store.savesDir(), sys, 'sram', contentName(version) + '.srm');
+async function pullSram(sys, version) {
+  const k = sramKey(version); if (!k || !store.get().token) return null;
+  try {
+    const list = await net.api('save_list', { query: { sys, k } });
+    const f = sramFile(sys, version);
+    const localM = fs.existsSync(f) ? fs.statSync(f).mtimeMs / 1000 : 0;
+    if (list.sram && list.sram.mtime > localM + 2) {
+      const buf = await net.getBuffer('save_get', { sys, k, kind: 'sram' });
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      if (fs.existsSync(f)) fs.copyFileSync(f, f + '.anterior');
+      fs.writeFileSync(f, buf);
+    }
+    return fs.existsSync(f) ? fs.statSync(f).mtimeMs : null;
+  } catch (e) { return null; }   // sin conexión: se juega con la local
+}
+async function pushSram(sys, version, before) {
+  const k = sramKey(version); if (!k || !store.get().token) return;
+  const f = sramFile(sys, version);
+  try {
+    if (fs.existsSync(f) && fs.statSync(f).mtimeMs !== before) await net.putBuffer('save_put', { sys, k, kind: 'sram' }, fs.readFileSync(f));
+  } catch (e) { /* se subirá la próxima vez */ }
+}
+
 // ── Lanzar ─────────────────────────────────────────────────────────────────────
 let running = null;
 async function launch(opts, { onProgress, onExit }) {
@@ -222,6 +248,7 @@ async function launch(opts, { onProgress, onExit }) {
     prepareSave(sys, version, opts.save);
     if (opts.save === 'none') fs.rmSync(path.join(statesDir(sys), contentName(version) + '.state.auto'), { force: true });
     const cfg = retroarchConfig(sys, gameKey, binds, opts);
+    opts._sramBefore = await pullSram(sys, version);
     cwd = emuDir('retroarch'); exe = path.join(cwd, EXE.retroarch);
     args = ['-c', cfg, '-L', path.join(cwd, 'cores', S.core), rom];
   } else {
@@ -241,8 +268,9 @@ async function launch(opts, { onProgress, onExit }) {
   const child = spawn(exe, args, { cwd, detached: false, windowsHide: false, stdio: 'ignore' });
   running = child;
   child.on('error', e => { running = null; onExit && onExit({ sys, game: game.id, error: e.message }); });
-  child.on('exit', code => {
+  child.on('exit', async code => {
     running = null;
+    if (S.emu === 'retroarch') await pushSram(sys, version, opts._sramBefore);
     try { archiveAuto(sys, version); } catch (e) { /* nada */ }
     const ended = new Date();
     store.update(s => {

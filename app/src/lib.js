@@ -67,3 +67,6 @@ export function mediaUrl(server, sys, id, kind) {
 }
 export function hue(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
 export const normSearch = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+// ¿Soplo en el navegador? (allí todo se juega al momento: no hay descargas)
+export const isWeb = () => !!(window.soplo && window.soplo.platform === 'web');

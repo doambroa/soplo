@@ -7,3 +7,5 @@ server/data/*.gz
 server/media/
 server/emus/
 *.part
+server/bin/7za.exe
+app/web-dist/

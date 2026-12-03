@@ -1,0 +1,6 @@
+DirectoryIndex index.html
+<IfModule mod_headers.c>
+  <FilesMatch "\.(data|wasm)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>

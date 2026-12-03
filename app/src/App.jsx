@@ -3,7 +3,7 @@ import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, 
 import GamePanel from './GamePanel';
 import Shelf from './Shelf';
 import { ControlsPage } from './Controls';
-import { Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
+import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
 import { useGamepadNav } from './gamepad';
 
 const CONSOLES = [
@@ -53,7 +53,7 @@ function Login({ settings, onDone }) {
         {showServer && <div className="field"><label htmlFor="s">Servidor</label><input id="s" className="input" value={server} onChange={e => setServer(e.target.value)} /></div>}
         {err && <p className="error">{err}</p>}
         <button className="btn btn-primary btn-lg" disabled={busy || !user || !pass}>{busy ? <Loader2 size={16} className="spin" /> : null} Entrar</button>
-        {!showServer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowServer(true)}>Cambiar de servidor</button>}
+        {!showServer && !isWeb() && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowServer(true)}>Cambiar de servidor</button>}
       </form>
     </div>
   );
@@ -67,12 +67,12 @@ function Cart({ sys, game, server, local, progress, selected, onOpen, offline })
   const h = hue(game.title);
   const sysTag = game._sys && game._sys !== sys ? game._sys.toUpperCase() : null;
   return (
-    <button className={`cart ${have ? 'have' : ''} ${!have && offline ? 'off' : ''} ${selected ? 'sel' : ''}`} onClick={() => onOpen(game)} data-nav title={have ? `${game.title} · en este PC` : offline ? `${game.title} · sin conexión: no se puede bajar ahora` : game.title}>
+    <button className={`cart ${have ? 'have' : ''} ${!have && offline ? 'off' : ''} ${selected ? 'sel' : ''}`} onClick={() => onOpen(game)} data-nav title={isWeb() ? game.title : have ? `${game.title} · en este PC` : offline ? `${game.title} · sin conexión: no se puede bajar ahora` : game.title}>
       <span className="cart-body">
         <span className="cart-label" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>
           {game.media?.box && imgOk ? <img src={mediaUrl(server, game._sys || sys, game.id, 'box')} alt="" loading="lazy" onError={() => setImgOk(false)} /> : <span className="ph">{game.title}</span>}
-          {!have && !prog && <span className="dl-ico" title="Se descarga al jugar"><Download size={13} /></span>}
-          {have && <span className="dl-ico ok" title="En este PC"><Check size={13} /></span>}
+          {!isWeb() && !have && !prog && <span className="dl-ico" title="Se descarga al jugar"><Download size={13} /></span>}
+          {!isWeb() && have && <span className="dl-ico ok" title="En este PC"><Check size={13} /></span>}
           {prog && <span className="prog"><i style={{ width: `${prog.total ? (prog.got / prog.total) * 100 : 5}%` }} /></span>}
         </span>
         <span className="cart-foot">
@@ -147,14 +147,14 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
   return (
     <div className="page">
       <div className="page-header">
-        <div><h1 className="page-title">{name}</h1><p className="page-sub">{offline && <span style={{ color: 'var(--gold)' }}><WifiOff size={12} style={{ verticalAlign: -1 }} /> Sin conexión: solo se puede jugar a lo descargado · </span>}{all.length.toLocaleString('es-ES')} juegos · {nLocal} descargados{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
+        <div><h1 className="page-title">{name}</h1><p className="page-sub">{offline && <span style={{ color: 'var(--gold)' }}><WifiOff size={12} style={{ verticalAlign: -1 }} /> Sin conexión: solo se puede jugar a lo descargado · </span>}{all.length.toLocaleString('es-ES')} juegos{isWeb() ? '' : ` · ${nLocal} descargados`}{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
         <div className="page-actions">
           {sys === 'gba' && <label className="check"><input type="checkbox" checked={showGB} onChange={e => set({ showGB: e.target.checked })} /> Mostrar juegos de GB</label>}
           <label className="search"><Search size={14} /><input placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" /></label>
-          <div className="seg">
+          {!isWeb() && <div className="seg">
             <button className={`seg-btn ${!only ? 'on' : ''}`} onClick={() => set({ onlyDownloaded: false })}>Todos</button>
             <button className={`seg-btn ${only ? 'on' : ''}`} onClick={() => set({ onlyDownloaded: true })}>Descargados</button>
-          </div>
+          </div>}
           <div className="seg">
             <button className={`seg-btn ${view !== 'list' && view !== 'shelf' ? 'on' : ''}`} onClick={() => set({ view: 'grid' })} aria-label="Cartuchos" title="Cartuchos"><LayoutGrid size={14} /></button>
             <button className={`seg-btn ${view === 'shelf' ? 'on' : ''}`} onClick={() => set({ view: 'shelf' })} aria-label="Estantería" title="Estantería"><Library size={14} /></button>
@@ -203,7 +203,7 @@ function HomePage({ catalog, settings, local, progress, onSystem, onOpen, offlin
   const sample = (id) => (catalog.systems[id] || []).filter(g => g.media?.box).filter((g, i, a) => i % Math.max(1, Math.floor(a.length / 5)) === 0).slice(0, 5);
   return (
     <div className="page">
-      <div className="page-header"><div><h1 className="page-title">Consolas</h1><p className="page-sub">Elige una consola para ver su catálogo. Lo que está en gris se descarga al pulsarlo.</p></div></div>
+      <div className="page-header"><div><h1 className="page-title">Consolas</h1><p className="page-sub">{isWeb() ? 'Elige una consola y juega directamente en el navegador. Las partidas se guardan con tu cuenta.' : 'Elige una consola para ver su catálogo. Los juegos se descargan la primera vez que los juegas.'}</p></div></div>
       <div className="consoles">
         {CONSOLES.map(c => (
           <button key={c.id} className="console-card" onClick={() => onSystem(c.id)} data-nav>
@@ -233,6 +233,7 @@ function SettingsPage({ settings, setSettings, emuStatus, onLogout, onToast }) {
           <p>Has entrado como <b>{settings.user?.display || settings.user?.user}</b> (cuenta de GameVault).</p>
           <div><button className="btn btn-secondary btn-md" onClick={onLogout}><LogOut size={14} /> Salir</button></div>
         </div>
+        {isWeb() ? <div className="card"><span className="label">En el navegador</span><p className="muted">Los juegos corren dentro de la página (EmulatorJS). Las partidas y la pila de los cartuchos se guardan en el servidor con tu cuenta, y la pila se comparte con la app de escritorio de Soplo.</p></div> : <>
         <div className="card">
           <span className="label">Servidor</span>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -259,7 +260,7 @@ function SettingsPage({ settings, setSettings, emuStatus, onLogout, onToast }) {
               <button className="btn btn-secondary btn-sm" onClick={() => window.soplo.emu.install(n).then(() => onToast('Emulador actualizado')).catch(e => onToast(e.message, true))}><RefreshCw size={13} /> {emuStatus[n]?.installed ? 'Reinstalar' : 'Instalar ya'}</button>
             </div>
           ))}
-        </div>
+        </div></>}
       </div>
     </div>
   );

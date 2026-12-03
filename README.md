@@ -42,6 +42,15 @@ tools/    Scripts que generan el catálogo a partir de las ROMs (una sola vez, o
 - Las ROMs se identifican por su CRC con las listas No-Intro; si un fichero no coincide con ningún volcado original, la ficha lo avisa.
 - Portadas: [libretro-thumbnails](https://github.com/libretro-thumbnails). Lomos de las cajas: [LaunchBox Games DB](https://gamesdb.launchbox-app.com/) (se guardan también en la carpeta de imágenes de cada consola, en `.../imgs/lomos`). Descripciones: Wikipedia. Se descargan una vez y se sirven desde tu servidor.
 
+### Versión web (dentro de GameVault)
+
+El mismo catálogo se puede jugar desde el navegador en `/soplo/web/`, y GameVault lo muestra en su apartado **Jugar** cuando tienes la sesión iniciada. Usa [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) con los mismos núcleos de libretro (en arcade, FBNeo: solo funcionan los juegos que FBNeo soporta). Las partidas se guardan en el servidor, por cuenta, y la memoria de cartucho (SRAM) se comparte con la app de escritorio.
+
+```
+cd app
+node scripts/build-web.js <carpeta data de EmulatorJS>   # genera app/web-dist → htdocs/soplo/web
+```
+
 ### Servidor
 
 1. Copia `server/` a `C:\xampp\htdocs\soplo\` junto con `data/catalog.json`, `media/` y `emus/`.
@@ -73,4 +82,5 @@ Dominio público ([Unlicense](LICENSE)). Haz con ello lo que quieras.
 
 ## Créditos
 
+- Emulación en el navegador: [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPL-3.0), servido sin cambios desde `web/ejs`.
 - Fotos de las consolas: [Evan-Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), dominio público (Wikimedia Commons). El mueble de MAME es un dibujo propio.

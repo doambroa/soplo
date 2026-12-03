@@ -37,6 +37,13 @@ $SESSION = $SHARED ? ($credCfg['session_name'] ?? 'creditos') : ($gvCfg['session
 $SESSION = preg_replace('/[^A-Za-z0-9_]/', '', (string)$SESSION) ?: 'gamevault';
 $PUBLIC = !empty($cfg['publico']);   // true = sin cuentas (no recomendado)
 
+// Rutas «bonitas» para el reproductor del navegador, que nombra la ROM con lo último de la URL:
+//   api.php/rom/<consola>/<versión>/<nombre.ext>   (si es un comprimido, se saca la ROM de dentro)
+//   api.php/rom/mame/<versión>/<fichero.zip>       (MAME: el set, su padre o su BIOS)
+if (!empty($_SERVER['PATH_INFO']) && preg_match('#^/rom/([a-z0-9]+)/([^/]+)/(.+)$#', $_SERVER['PATH_INFO'], $pm)) {
+  $_GET['action'] = 'rom'; $_GET['sys'] = $pm[1]; $_GET['v'] = rawurldecode($pm[2]); $_GET['x'] = '1';
+  if ($pm[1] === 'mame') $_GET['f'] = rawurldecode($pm[3]);
+}
 $action = $_GET['action'] ?? '';
 $TOKEN = (string)($_SERVER['HTTP_X_GV_TOKEN'] ?? ($_GET['t'] ?? ''));
 $IS_POST = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
@@ -108,7 +115,86 @@ function sendFile($path, $name, $type = 'application/octet-stream') {
   fclose($fp); exit;
 }
 
+// Saca una ROM de un .zip/.7z con el 7-Zip de bin/ (lo usa el navegador, que no descomprime 7z multi-ROM)
+function extractMember($archive, $member) {
+  @set_time_limit(0);
+  $cache = __DIR__ . '/data/cache';
+  if (!is_dir($cache)) @mkdir($cache, 0775, true);
+  $dst = $cache . '/' . md5($archive . '|' . $member . '|' . filemtime($archive)) . '.rom';
+  if (!is_file($dst)) {
+    $z = DIRECTORY_SEPARATOR === '\\' ? __DIR__ . '/bin/7za.exe' : '7z';   // en Linux (pruebas), el 7z del sistema
+    if (DIRECTORY_SEPARATOR === '\\' && !is_file($z)) out(['error' => 'Falta bin/7za.exe en el servidor'], 500);
+    $tmp = $dst . '.tmp' . mt_rand();
+    $cmd = escapeshellarg($z) . ' e -so -y ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $archive)) . ' ' . escapeshellarg($member) . ' > ' . escapeshellarg($tmp);
+    @exec($cmd, $o, $rc);
+    if ($rc !== 0 || !is_file($tmp) || filesize($tmp) === 0) { @unlink($tmp); out(['error' => 'No se pudo descomprimir la ROM'], 500); }
+    @rename($tmp, $dst);
+    // la caché no pasa de ~2 GB: fuera lo más antiguo
+    $fs = glob($cache . '/*.rom'); usort($fs, function ($a, $b) { return filemtime($a) - filemtime($b); });
+    $tot = 0; foreach ($fs as $f) $tot += filesize($f);
+    while ($tot > 2e9 && $fs) { $f = array_shift($fs); $tot -= filesize($f); @unlink($f); }
+  }
+  @touch($dst);
+  sendFile($dst, basename($member));
+}
+
+// ── Partidas en el servidor (por cuenta) ───────────────────────────────────────
+// data/saves/<usuario>/<consola>/<clave>/  ·  sram.bin = la pila del cartucho  ·  <hueco>.state (+ .png)
+// La clave es el CRC de la ROM (o el set de MAME): así no cambia aunque se rehaga el catálogo.
+function saveDir($create = false) {
+  global $ME, $DATA;
+  $sys = preg_replace('/[^a-z0-9]/', '', (string)($_GET['sys'] ?? ''));
+  $k = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['k'] ?? ''));
+  $u = preg_replace('/[^a-z0-9_.~-]/', '', (string)$ME);
+  if (!$sys || !$k || !$u) out(['error' => 'Faltan datos'], 400);
+  $d = "$DATA/saves/$u/$sys/$k";
+  if ($create && !is_dir($d)) @mkdir($d, 0775, true);
+  return $d;
+}
+function slotName() { $s = preg_replace('/[^a-z0-9-]/', '', strtolower((string)($_GET['slot'] ?? 'auto'))); return $s ?: 'auto'; }
+
 switch ($action) {
+  case 'save_list':
+    if (!requireUser()) out(['error' => 'Sin cuenta no se guardan partidas'], 401);
+    $d = saveDir();
+    $res = ['sram' => null, 'states' => []];
+    if (is_file("$d/sram.bin")) $res['sram'] = ['at' => date('c', filemtime("$d/sram.bin")), 'mtime' => filemtime("$d/sram.bin"), 'size' => filesize("$d/sram.bin")];
+    foreach (glob("$d/*.state") ?: [] as $f) {
+      $slot = basename($f, '.state');
+      $res['states'][] = ['slot' => $slot, 'at' => date('c', filemtime($f)), 'thumb' => is_file("$d/$slot.png")];
+    }
+    usort($res['states'], function ($a, $b) { return strcmp($b['at'], $a['at']); });
+    out($res);
+
+  case 'save_get':
+    if (!requireUser()) out(['error' => 'Sin cuenta'], 401);
+    $d = saveDir(); $kind = (string)($_GET['kind'] ?? 'sram');
+    $f = $kind === 'sram' ? "$d/sram.bin" : ($kind === 'thumb' ? "$d/" . slotName() . '.png' : "$d/" . slotName() . '.state');
+    if (!is_file($f)) out(['error' => 'No hay'], 404);
+    if ($kind === 'thumb') { header('Content-Type: image/png'); header('Cache-Control: private, max-age=60'); readfile($f); exit; }
+    sendFile($f, basename($f));
+
+  case 'save_put':
+    if (!$IS_POST) out(['error' => 'POST'], 405);
+    if (!requireUser()) out(['error' => 'Sin cuenta'], 401);
+    $d = saveDir(true); $kind = (string)($_GET['kind'] ?? 'sram');
+    $data = file_get_contents('php://input');
+    if ($data === false || strlen($data) === 0) out(['error' => 'Vacío'], 400);
+    if (strlen($data) > 64 * 1024 * 1024) out(['error' => 'Demasiado grande'], 413);
+    $f = $kind === 'sram' ? "$d/sram.bin" : ($kind === 'thumb' ? "$d/" . slotName() . '.png' : "$d/" . slotName() . '.state');
+    // copia de seguridad de la pila anterior, por si acaso
+    if ($kind === 'sram' && is_file($f)) @copy($f, "$d/sram.anterior.bin");
+    if (file_put_contents($f . '.tmp', $data, LOCK_EX) === false) out(['error' => 'No se pudo guardar'], 500);
+    @unlink($f); rename($f . '.tmp', $f);
+    out(['ok' => true, 'at' => date('c', filemtime($f)), 'mtime' => filemtime($f)]);
+
+  case 'save_del':
+    if (!$IS_POST) out(['error' => 'POST'], 405);
+    if (!requireUser()) out(['error' => 'Sin cuenta'], 401);
+    $d = saveDir(); $slot = slotName();
+    @unlink("$d/$slot.state"); @unlink("$d/$slot.png");
+    out(['ok' => true]);
+
   case 'ping':
     out(['soplo' => true, 'api' => 1, 'cuentas' => is_file($USERS), 'publico' => $PUBLIC]);
 
@@ -163,6 +249,7 @@ switch ($action) {
     }
     $p = safeJoin($ROMS, $v['file']);
     if (!$p) out(['error' => 'No encuentro la ROM en el disco: ' . $v['file']], 404);
+    if (!empty($_GET['x']) && !empty($v['arc']) && !empty($v['member'])) extractMember($p, $v['member']);
     sendFile($p, basename($v['file']));
 
   case 'emu':

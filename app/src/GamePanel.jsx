@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Download, Play, Trash2, Gamepad2, Maximize, AppWindow, Loader2, Info } from 'lucide-react';
-import { Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl } from './lib';
+import { isWeb, Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl } from './lib';
 import { GameControlsModal, usesOwn } from './Controls';
 import { useRef, useLayoutEffect } from 'react';
 
@@ -110,7 +110,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
                 const l = versionLabel(v, sys); const here = !!local[`${sys}/${v.id}`];
                 return (
                   <button key={v.id} className={`chip ${v.id === version.id ? 'on' : ''}`} onClick={() => pickVersion(v)} title={v.name}>
-                    <b><Flag r={shownRegion(v)} h={10} /> {l.main}{here ? ' ·  ✓' : ''}</b>{l.sub && <small>{l.sub}</small>}
+                    <b><Flag r={shownRegion(v)} h={10} /> {l.main}{here && !isWeb() ? ' ·  ✓' : ''}</b>{l.sub && <small>{l.sub}</small>}
                   </button>
                 );
               })}
@@ -141,7 +141,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
                 <span>{saves.length ? 'Empezar sin cargar partida' : 'Todavía no hay partidas: empieza de cero'}</span>
               </label>
             </div>
-            {saves.length > 0 && <p className="muted">Las partidas del propio juego (las de la pila del cartucho) se cargan siempre.</p>}
+            {saves.length > 0 && <p className="muted">Las partidas del propio juego (las de la pila del cartucho) se cargan siempre{isWeb() ? ' y se guardan con tu cuenta' : ''}.</p>}
           </div>
         </div>
 
@@ -153,7 +153,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
             </div>
             <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} disabled={sys === 'mame'} title={sys === 'mame' ? 'En MAME se configuran con Tab dentro del juego' : ownCtl ? 'Este juego usa controles propios' : 'Este juego usa los controles globales de la consola'}><Gamepad2 size={15} /> {sys === 'mame' ? 'Controles' : ownCtl ? 'Propios' : 'Globales'}</button>
           </div>
-          {mode === 'window' && <p className="muted">La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.</p>}
+          {mode === 'window' && <p className="muted">{isWeb() ? 'Se juega en un recuadro que puedes estirar desde la esquina.' : 'La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.'}</p>}
           {prog && !prog.done && !prog.error ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="bar"><i style={{ width: `${prog.total ? Math.min(100, (prog.got / prog.total) * 100) : 5}%` }} /></div>
@@ -169,7 +169,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
               <button className="btn btn-primary btn-lg" style={{ flex: 1 }} onClick={play} disabled={busy || running} autoFocus>
                 {busy ? <Loader2 size={17} className="spin" /> : <Play size={17} fill="currentColor" />} {running ? 'Hay un juego abierto' : 'Jugar'}
               </button>
-              <button className="btn btn-secondary btn-lg" onClick={remove} aria-label="Borrar la copia descargada" title="Borrar la copia descargada"><Trash2 size={16} /></button>
+              {!isWeb() && <button className="btn btn-secondary btn-lg" onClick={remove} aria-label="Borrar la copia descargada" title="Borrar la copia descargada"><Trash2 size={16} /></button>}
             </div>
           ) : (
             <button className="btn btn-primary btn-lg" onClick={download} autoFocus disabled={offline}><Download size={17} /> {offline ? 'Sin conexión con el servidor' : `Descargar · ${fmtSize(version.size)}`}</button>
