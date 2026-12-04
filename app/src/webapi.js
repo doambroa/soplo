@@ -9,7 +9,7 @@ const LS = {
   set: (k, v) => { try { localStorage.setItem('soplo.' + k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } },
 };
 // Dentro de GameVault (apps de Windows/Android) llega el token de la cuenta en el #t=… de la dirección
-(() => { const m = location.hash.match(/[#&]t=([^&]+)/); if (m) { LS.set('token', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); } })();
+(() => { const m = location.hash.match(/[#&]t=([^&]+)/); if (m) { LS.set('token', decodeURIComponent(m[1])); const rest = location.hash.slice(1).split('&').filter(p => p && !p.startsWith('t=')).join('&'); history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } })();
 const listeners = {};
 const emit = (ch, d) => (listeners[ch] || []).forEach(f => f(d));
 const on = (ch) => (fn) => { (listeners[ch] = listeners[ch] || []).push(fn); return () => { listeners[ch] = listeners[ch].filter(f => f !== fn); }; };

@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library, Check, WifiOff } from 'lucide-react';
+import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library, Check, WifiOff, Star, MonitorDown } from 'lucide-react';
 import GamePanel from './GamePanel';
 import Shelf from './Shelf';
 import { ControlsPage } from './Controls';
-import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch } from './lib';
+import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch, score, ratingTitle, favKey, DesktopHint } from './lib';
 import { useGamepadNav } from './gamepad';
 
 const CONSOLES = [
@@ -59,7 +59,7 @@ function Login({ settings, onDone }) {
   );
 }
 
-function Cart({ sys, game, server, local, progress, selected, onOpen, offline }) {
+function Cart({ sys, game, server, local, progress, selected, onOpen, offline, fav }) {
   const v = defaultVersion(game);
   const have = game.versions.some(x => local[`${sys}/${x.id}`]);
   const prog = game.versions.map(x => progress[`${sys}/${x.id}`]).find(p => p && !p.done && !p.error);
@@ -73,11 +73,12 @@ function Cart({ sys, game, server, local, progress, selected, onOpen, offline })
           {game.media?.box && imgOk ? <img src={mediaUrl(server, game._sys || sys, game.id, 'box')} alt="" loading="lazy" onError={() => setImgOk(false)} /> : <span className="ph">{game.title}</span>}
           {!isWeb() && !have && !prog && <span className="dl-ico" title="Se descarga al jugar"><Download size={13} /></span>}
           {!isWeb() && have && <span className="dl-ico ok" title="En este PC"><Check size={13} /></span>}
+          {fav && <span className="fav-ico" title="Favorito"><Star size={12} fill="currentColor" /></span>}
           {prog && <span className="prog"><i style={{ width: `${prog.total ? (prog.got / prog.total) * 100 : 5}%` }} /></span>}
         </span>
         <span className="cart-foot">
           <span className="flags">{regionsOf(game).slice(0, 4).map(r => <Flag key={r} r={r} h={9} />)}{game.versions.length > 1 && <span>×{game.versions.length}</span>}</span>
-          <span>{sysTag ? <span className="badge">{sysTag}</span> : game.year || ''}</span>
+          <span>{sysTag ? <span className="badge">{sysTag}</span> : game.rating != null ? <span className="rating" title={ratingTitle(game)}>★ {game.rating}</span> : game.year || ''}</span>
         </span>
       </span>
       <span className="cart-title">{game.title}</span>
@@ -121,26 +122,51 @@ function useTypeSearch(q, setQ) {
   return st;
 }
 
-function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen, onSystem, offline }) {
+const SORTS = [['az', 'A–Z'], ['rating', 'Mejor valorados'], ['new', 'Más recientes'], ['old', 'Más antiguos']];
+const LSget = (k, d) => { try { const v = localStorage.getItem('soplo.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const LSset = (k, v) => { try { localStorage.setItem('soplo.' + k, JSON.stringify(v)); } catch (e) { /* nada */ } };
+
+function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen, onSystem, offline, prefs }) {
   const [q, setQ] = useState('');
   const typed = useTypeSearch(q, setQ);
   const [limit, setLimit] = useState(120);
   const showGB = settings.showGB; const only = settings.onlyDownloaded; const view = settings.view;
+  const [genre, setGenre] = useState(() => LSget('genre:' + sys, ''));
+  const [sort, setSort] = useState(() => LSget('sort', 'az'));
+  const pickGenre = (x) => { setGenre(x); LSset('genre:' + sys, x); };
+  const pickSort = (x) => { setSort(x); LSset('sort', x); };
+  const isFav = sys === 'fav';
   const all = useMemo(() => {
+    if (isFav) {
+      const out = [];
+      for (const c of [...CONSOLES.map(c => c.id), 'gb', 'gbc']) for (const x of catalog.systems[c] || []) if ((prefs[favKey(c, x.id)] || {}).fav) out.push({ ...x, _sys: c });
+      return out.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    }
     let g = (catalog.systems[sys] || []).map(x => ({ ...x, _sys: sys }));
     if (sys === 'gba' && showGB) {
       g = g.concat((catalog.systems.gb || []).map(x => ({ ...x, _sys: 'gb' })), (catalog.systems.gbc || []).map(x => ({ ...x, _sys: 'gbc' })));
       g.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     }
     return g;
-  }, [catalog, sys, showGB]);
+  }, [catalog, sys, showGB, isFav ? prefs : null]);
   const list = useMemo(() => {
     const nq = normSearch(q);
-    return all.filter(g => (!only || g.versions.some(v => local[`${g._sys}/${v.id}`])) && (!nq || normSearch(g.title).includes(nq) || g.versions.some(v => v.mame && v.mame.includes(nq))));
-  }, [all, q, only, local]);
-  useEffect(() => { setLimit(120); }, [sys, q, only, showGB]);
+    const l = all.filter(g => (!only || g.versions.some(v => local[`${g._sys}/${v.id}`])) && (!genre || (g.genres || []).includes(genre))
+      && (!nq || normSearch(g.title).includes(nq) || g.versions.some(v => v.mame && v.mame.includes(nq))));
+    const yr = (g) => parseInt(g.year, 10) || 0;
+    if (sort === 'rating') l.sort((a, b) => score(b) - score(a));
+    else if (sort === 'new') l.sort((a, b) => yr(b) - yr(a) || a.title.localeCompare(b.title, 'es'));
+    else if (sort === 'old') l.sort((a, b) => (yr(a) || 9999) - (yr(b) || 9999) || a.title.localeCompare(b.title, 'es'));
+    return l;
+  }, [all, q, only, local, genre, sort]);
+  // géneros que hay en esta consola, con cuántos juegos
+  const genres = useMemo(() => {
+    const c = {}; for (const g of all) for (const x of g.genres || []) c[x] = (c[x] || 0) + 1;
+    return Object.entries(c).sort((a, b) => b[1] - a[1]);
+  }, [all]);
+  useEffect(() => { setLimit(120); }, [sys, q, only, showGB, genre, sort]);
   const nLocal = all.filter(g => g.versions.some(v => local[`${g._sys}/${v.id}`])).length;
-  const name = CONSOLES.find(c => c.id === sys).name;
+  const name = isFav ? 'Favoritos' : CONSOLES.find(c => c.id === sys).name;
   const set = (p) => window.soplo.settings.set(p).then(setSettings);
   const onScroll = (e) => { const el = e.target; if (el.scrollTop + el.clientHeight > el.scrollHeight - 800) setLimit(l => l + 120); };
   useEffect(() => { const m = document.querySelector('.main'); m && m.addEventListener('scroll', onScroll); return () => m && m.removeEventListener('scroll', onScroll); }, []);
@@ -150,6 +176,14 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
         <div><h1 className="page-title">{name}</h1><p className="page-sub">{offline && <span style={{ color: 'var(--gold)' }}><WifiOff size={12} style={{ verticalAlign: -1 }} /> Sin conexión: solo se puede jugar a lo descargado · </span>}{all.length.toLocaleString('es-ES')} juegos{isWeb() ? '' : ` · ${nLocal} descargados`}{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
         <div className="page-actions">
           {sys === 'gba' && <label className="check"><input type="checkbox" checked={showGB} onChange={e => set({ showGB: e.target.checked })} /> Mostrar juegos de GB</label>}
+          {genres.length > 0 && <select className="select" value={genre} onChange={e => pickGenre(e.target.value)} aria-label="Género">
+            <option value="">Todos los géneros</option>
+            {genres.map(([x, n]) => <option key={x} value={x}>{x} ({n})</option>)}
+            {genre && !genres.some(([x]) => x === genre) && <option value={genre}>{genre} (0)</option>}
+          </select>}
+          <select className="select" value={sort} onChange={e => pickSort(e.target.value)} aria-label="Orden">
+            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
           <label className="search"><Search size={14} /><input placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" /></label>
           {!isWeb() && <div className="seg">
             <button className={`seg-btn ${!only ? 'on' : ''}`} onClick={() => set({ onlyDownloaded: false })}>Todos</button>
@@ -162,8 +196,9 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
           </div>
         </div>
       </div>
+      <DesktopHint sys={sys} />
       {typed.show && <div className={`typed ${typed.fading ? 'fade' : ''}`} aria-live="polite"><span>{q || ' '}</span><small>{list.length.toLocaleString('es-ES')} juego{list.length === 1 ? '' : 's'}</small></div>}
-      {list.length === 0 && <div className="empty">{only ? 'Aún no has descargado ninguno. Pulsa un juego en gris para bajarlo.' : 'No hay juegos con ese nombre.'}</div>}
+      {list.length === 0 && <div className="empty">{isFav && !all.length ? 'Aún no tienes favoritos. Ábrelos desde su ficha con la estrella.' : only ? 'Aún no has descargado ninguno. Pulsa un juego en gris para bajarlo.' : genre ? `No hay juegos de ${genre.toLowerCase()} con ese nombre.` : 'No hay juegos con ese nombre.'}</div>}
       {view === 'shelf' ? (
         <Shelf list={list} server={settings.server} local={local} progress={progress} offline={offline} onOpen={(x) => onOpen(x, x._sys)} consoles={CONSOLES} sys={sys} onSystem={onSystem} />
       ) : view === 'list' ? (
@@ -173,16 +208,18 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
             return (
               <button key={g._sys + g.id} className={`list-row ${!have && offline ? 'off' : ''}`} onClick={() => onOpen(g)} data-nav>
                 {g.media?.box ? <img src={mediaUrl(settings.server, g._sys, g.id, 'box')} alt="" loading="lazy" style={!have && offline ? { filter: 'grayscale(1)', opacity: .5 } : null} /> : <span />}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.title} {g._sys !== sys && <span className="badge">{g._sys.toUpperCase()}</span>}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(prefs[favKey(g._sys, g.id)] || {}).fav && !isFav && <Star size={11} fill="currentColor" className="fav-inline" />}{g.title} {g._sys !== sys && <span className="badge">{g._sys.toUpperCase()}</span>}</span>
                 <span style={{ display: 'flex', gap: 5 }}>{regionsOf(g).map(r => <Flag key={r} r={r} />)}</span>
-                <span className="muted" style={have ? { color: 'var(--green)' } : null}>{have ? '✓ En este PC' : fmtSize(defaultVersion(g).size)}</span>
+                <span className="muted list-genre">{(g.genres || []).slice(0, 2).join(' · ')}</span>
+                <span className="rating" title={ratingTitle(g)}>{g.rating != null ? `★ ${g.rating}` : ''}</span>
+                <span className="muted" style={have && !isWeb() ? { color: 'var(--green)' } : null}>{isWeb() ? fmtSize(defaultVersion(g).size) : have ? '✓ En este PC' : fmtSize(defaultVersion(g).size)}</span>
               </button>
             );
           })}
         </div>
       ) : (
         <div className="carts">
-          {list.slice(0, limit).map(g => <Cart key={g._sys + g.id} sys={g._sys} game={g} server={settings.server} local={local} progress={progress} offline={offline} selected={selected && selected.game.id === g.id && selected.sys === g._sys} onOpen={(x) => onOpen(x, x._sys)} />)}
+          {list.slice(0, limit).map(g => <Cart key={g._sys + g.id} sys={isFav ? 'fav' : sys} game={g} server={settings.server} local={local} progress={progress} offline={offline} fav={!isFav && (prefs[favKey(g._sys, g.id)] || {}).fav} selected={selected && selected.game.id === g.id && selected.sys === g._sys} onOpen={(x) => onOpen(x, x._sys)} />)}
         </div>
       )}
     </div>
@@ -203,7 +240,7 @@ function HomePage({ catalog, settings, local, progress, onSystem, onOpen, offlin
   const sample = (id) => (catalog.systems[id] || []).filter(g => g.media?.box).filter((g, i, a) => i % Math.max(1, Math.floor(a.length / 5)) === 0).slice(0, 5);
   return (
     <div className="page">
-      <div className="page-header"><div><h1 className="page-title">Consolas</h1><p className="page-sub">{isWeb() ? 'Elige una consola y juega directamente en el navegador. Las partidas se guardan con tu cuenta.' : 'Elige una consola para ver su catálogo. Los juegos se descargan la primera vez que los juegas.'}</p></div></div>
+      <div className="page-header"><div><h1 className="page-title">Consolas</h1><p className="page-sub">{isWeb() ? 'Elige una consola y juega directamente en el navegador. Las partidas se guardan en este navegador.' : 'Elige una consola para ver su catálogo. Los juegos se descargan la primera vez que los juegas.'}</p></div></div>
       <div className="consoles">
         {CONSOLES.map(c => (
           <button key={c.id} className="console-card" onClick={() => onSystem(c.id)} data-nav>
@@ -233,7 +270,7 @@ function SettingsPage({ settings, setSettings, emuStatus, onLogout, onToast }) {
           <p>Has entrado como <b>{settings.user?.display || settings.user?.user}</b> (cuenta de GameVault).</p>
           <div><button className="btn btn-secondary btn-md" onClick={onLogout}><LogOut size={14} /> Salir</button></div>
         </div>
-        {isWeb() ? <div className="card"><span className="label">En el navegador</span><p className="muted">Los juegos corren dentro de la página (EmulatorJS). Las partidas y la pila de los cartuchos se guardan en el servidor con tu cuenta, y la pila se comparte con la app de escritorio de Soplo.</p></div> : <>
+        {isWeb() ? <div className="card"><span className="label">En el navegador</span><p className="muted">Los juegos corren dentro de la página (EmulatorJS). Las partidas se guardan en este navegador; desde la barra del emulador puedes exportarlas e importarlas. Para la Nintendo 64, mejor la app de escritorio.</p></div> : <>
         <div className="card">
           <span className="label">Servidor</span>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -303,11 +340,12 @@ export default function App() {
   }), []);
   useEffect(() => window.soplo.emu.onProgress(p => { setEmuProgress(p); if (p.phase === 'done') window.soplo.emu.status().then(setEmuStatus); }), []);
   useEffect(() => window.soplo.game.onExited(info => { setRunning(false); if (info.error) showToast(info.error, true); }), []);
-  useEffect(() => { window.soplo.prefs.games().then(setPrefs); }, [selected]);
+  useEffect(() => { window.soplo.prefs.games().then(setPrefs); }, []);
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [page]);
   useGamepadNav({ onBack: () => (selected ? setSelected(null) : setPage('home')) });
 
   if (!settings) return null;
+  const nFav = Object.entries(prefs).filter(([k, v]) => v && v.fav && !k.startsWith('_')).length;
   const counts = catalog ? Object.fromEntries(CONSOLES.map(c => [c.id, (catalog.systems[c.id] || []).length])) : {};
   const open = (game, sys) => setSelected({ game, sys: sys || game._sys || page.slice(4) });
   const logout = async () => { setSettings(await window.soplo.auth.logout()); setCatalog(null); };
@@ -320,6 +358,7 @@ export default function App() {
           <nav className="sidebar" aria-label="Menú">
             <div className="nav">
               <button className={`nav-item ${page === 'home' ? 'active' : ''}`} onClick={() => setPage('home')} data-nav><Home size={15} /> Inicio</button>
+              <button className={`nav-item ${page === 'sys:fav' ? 'active' : ''}`} onClick={() => setPage('sys:fav')} data-nav><Star size={15} /> Favoritos<span className="nav-count">{nFav || ''}</span></button>
               <span className="nav-label">Consolas</span>
               {CONSOLES.map(c => (
                 <button key={c.id} className={`nav-item ${page === 'sys:' + c.id ? 'active' : ''}`} onClick={() => setPage('sys:' + c.id)} data-nav>
@@ -343,7 +382,7 @@ export default function App() {
             ) : !catalog ? (
               <div className="empty"><Loader2 className="spin" /> Cargando el catálogo…</div>
             ) : page === 'home' ? <HomePage catalog={catalog} settings={settings} local={local} progress={progress} offline={offline} onSystem={id => setPage('sys:' + id)} onOpen={open} />
-              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} onSystem={id => setPage('sys:' + id)} offline={offline} />
+              : page.startsWith('sys:') ? <SystemPage key={page} sys={page.slice(4)} catalog={catalog} settings={settings} setSettings={setSettings} local={local} progress={progress} selected={selected} onOpen={open} onSystem={id => setPage('sys:' + id)} offline={offline} prefs={prefs} />
                 : page === 'controls' ? <ControlsPage />
                   : <SettingsPage settings={settings} setSettings={setSettings} emuStatus={emuStatus} onLogout={logout} onToast={showToast} />}
           </main>
@@ -351,7 +390,7 @@ export default function App() {
       )}
       {selected && settings.loggedIn && (
         <GamePanel key={selected.sys + selected.game.id} sys={selected.sys} game={selected.game} server={settings.server} local={local} progress={progress}
-          prefs={prefs} emuProgress={emuProgress} running={running} onToast={showToast} onLaunched={() => setRunning(true)} offline={offline}
+          prefs={prefs} onPrefs={(k, v) => setPrefs(p => ({ ...p, [k]: v }))} emuProgress={emuProgress} running={running} onToast={showToast} onLaunched={() => setRunning(true)} offline={offline}
           onClose={() => setSelected(null)} />
       )}
       {toast && <div className={`toast ${toast.err ? 'err' : ''}`} role="status">{toast.msg}</div>}

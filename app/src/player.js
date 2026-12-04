@@ -1,3 +1,4 @@
+import { byId as filterById } from '../electron/filters.js';
 // Reproductor del navegador: abre EmulatorJS en un marco encima de Soplo. Las partidas se quedan en este navegador
 // (las de EmulatorJS: la pila del cartucho y su ranura), y se pueden exportar e importar desde su barra.
 // El marco (player.html) lee esta configuración de window.parent.__soploPlayer.
@@ -104,7 +105,7 @@ export async function openPlayer(o) {
   });
 
   window.__soploPlayer = {
-    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: base, options: { ...COMMON, ...(OPTIONS[o.sys] || {}) },
+    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: base, options: { ...COMMON, ...(OPTIONS[o.sys] || {}), ...(o.filter && filterById(o.filter) && filterById(o.filter).web ? { shader: filterById(o.filter).web } : {}) },
     controls: ejsControls(o.sys, o.binds || {}, S.buttons || []), dataPath: new URL('ejs/', document.baseURI).toString(),
     onStart() { msg(''); },
     requestExit() { current && current.close(); },

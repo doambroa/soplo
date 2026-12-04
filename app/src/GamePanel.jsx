@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Download, Play, Trash2, Gamepad2, Maximize, AppWindow, Loader2, Info } from 'lucide-react';
-import { isWeb, Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl } from './lib';
+import { X, Download, Play, Trash2, Gamepad2, Maximize, AppWindow, Loader2, Info, Star, Tv } from 'lucide-react';
+import { isWeb, Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl, ratingTitle, DesktopHint } from './lib';
+import { filtersFor, byId as filterById } from '../electron/filters.js';
 import { GameControlsModal, usesOwn } from './Controls';
 import { useRef, useLayoutEffect } from 'react';
 
@@ -26,7 +27,7 @@ function RegionPicker({ sides, side, count, onPick }) {
   );
 }
 
-export default function GamePanel({ sys, game, server, local, progress, prefs, emuProgress, running, onClose, onToast, onLaunched, offline }) {
+export default function GamePanel({ sys, game, server, local, progress, prefs, onPrefs, emuProgress, running, onClose, onToast, onLaunched, offline }) {
   const key = `${sys}/${game.id}`;
   const sides = sidesOf(game);
   const pref = prefs[key] || {};
@@ -48,7 +49,14 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
   const isLocal = !!local[vkey];
   const prog = progress[vkey];
 
-  const remember = (patch) => window.soplo.prefs.game({ key, patch });
+  const remember = (patch, k = key) => window.soplo.prefs.game({ key: k, patch }).then(v => { onPrefs && onPrefs(k, v); return v; });
+  const [fav, setFav] = useState(!!pref.fav);
+  const toggleFav = () => { setFav(!fav); remember({ fav: !fav }); };
+  // filtro de pantalla: uno por consola (lo que elijas aquí vale para todos sus juegos)
+  const fkey = `_sys/${sys}`;
+  const filters = useMemo(() => filtersFor(sys, isWeb()), [sys]);
+  const [filter, setFilter] = useState(() => { const f = (prefs[fkey] || {}).filter; return f && filters.some(x => x.id === f) ? f : 'none'; });
+  const pickFilter = (f) => { setFilter(f); remember({ filter: f }, fkey); };
   const pickSide = (s) => { setSide(s); const v = defaultVersion(game, s); setVid(v.id); remember({ side: s, versionId: v.id }); };
   const pickVersion = (v) => { setVid(v.id); remember({ versionId: v.id }); };
   const pickMode = (m) => { setMode(m); remember({ mode: m }); };
@@ -66,7 +74,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
   };
   const play = async () => {
     setBusy(true);
-    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save }); onLaunched && onLaunched(); }
+    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save, filter: filter === 'none' ? null : filter }); onLaunched && onLaunched(); }
     catch (e) { onToast(e.message, true); }
     setBusy(false);
   };
@@ -76,7 +84,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
   const notes = version.notes || [];
   const box = game.media?.box ? mediaUrl(server, sys, game.id, 'box') : null;
   const snap = game.media?.snap ? mediaUrl(server, sys, game.id, 'snap') : null;
-  const meta = [game.dev, game.year, game.players && `${game.players} jugador${game.players === '1' ? '' : 'es'}`, game.genre].filter(Boolean).join(' · ');
+  const meta = [game.dev, game.year, game.players && `${game.players} jugador${game.players === '1' ? '' : 'es'}`].filter(Boolean).join(' · ');
   const emuP = emuProgress && emuProgress.phase !== 'done' ? emuProgress : null;
 
   return (
@@ -85,7 +93,10 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
       <aside className="jp-panel" aria-label={game.title}>
         <div className="jp-header">
           <span className="muted">{({ n64: 'Nintendo 64', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', snes: 'Super Nintendo', sms: 'Master System', gg: 'Game Gear', md: 'Mega Drive', mame: 'MAME' })[sys] || sys}</span>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
+          <span style={{ display: 'flex', gap: 4 }}>
+            <button className={`btn btn-ghost btn-sm fav-btn ${fav ? 'on' : ''}`} onClick={toggleFav} aria-pressed={fav} aria-label={fav ? 'Quitar de favoritos' : 'Añadir a favoritos'} title={fav ? 'Quitar de favoritos' : 'Añadir a favoritos'}><Star size={16} fill={fav ? 'currentColor' : 'none'} /></button>
+            <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
+          </span>
         </div>
         <div className="jp-body">
           <div className="jp-hero">
@@ -95,6 +106,10 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
           <div className="jp-sec">
             <h2 className="jp-title">{game.title}</h2>
             {meta && <p className="jp-meta">{meta}</p>}
+            {(game.genres || game.rating != null) && <div className="jp-tags">
+              {game.rating != null && <span className="rating big" title={ratingTitle(game)}>★ {game.rating}<small>/100</small></span>}
+              {(game.genres || []).map(g => <span key={g} className="tag">{g}</span>)}
+            </div>}
             {game.desc && <p className="jp-desc">{game.desc.text}<small>Fuente: <a href={game.desc.src} target="_blank" rel="noreferrer">Wikipedia{game.desc.lang === 'en' ? ' (en inglés)' : ''}</a></small></p>}
           </div>
 
@@ -148,6 +163,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
         </div>
 
         <div className="jp-foot">
+          <DesktopHint sys={sys} compact />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <div className="seg" style={{ flex: '1 1 250px' }}>
               <button className={`seg-btn ${mode === 'full' ? 'on' : ''}`} onClick={() => pickMode('full')}><Maximize size={14} /> Pantalla completa</button>
@@ -155,6 +171,14 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, e
             </div>
             <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} disabled={sys === 'mame'} title={sys === 'mame' ? 'En MAME se configuran con Tab dentro del juego' : ownCtl ? 'Este juego usa controles propios' : 'Este juego usa los controles globales de la consola'}><Gamepad2 size={15} /> {sys === 'mame' ? 'Controles' : ownCtl ? 'Propios' : 'Globales'}</button>
           </div>
+          {filters.length > 0 && <label className="filter-pick">
+            <Tv size={15} />
+            <select className="select" value={filter} onChange={e => pickFilter(e.target.value)} aria-label="Filtro de pantalla (para toda la consola)">
+              <option value="none">Sin filtro de pantalla</option>
+              {filters.map(f => <option key={f.id} value={f.id}>{f.name}{f.recommended ? ' · recomendado' : ''}</option>)}
+            </select>
+            <small className="muted">{filter !== 'none' ? (filterById(filter) || {}).desc : 'Para toda la consola'}</small>
+          </label>}
           {mode === 'window' && <p className="muted">{isWeb() ? 'Se juega en un recuadro que puedes estirar desde la esquina.' : 'La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.'}</p>}
           {prog && !prog.done && !prog.error ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

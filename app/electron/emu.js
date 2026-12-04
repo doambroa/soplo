@@ -8,6 +8,7 @@ const { pathToFileURL } = require('url');
 const store = require('./store');
 const net = require('./net');
 const { SYSTEMS, RETRO, resolve } = require('./buttons');
+const { byId: filterById } = require('./filters');
 
 const EXE = { retroarch: 'retroarch.exe', mame: 'mame.exe' };
 const emuDir = (name) => path.join(store.emusDir(), name);
@@ -85,7 +86,8 @@ function retroarchConfig(sys, gameKey, binds, opts) {
     video_fullscreen: opts.mode === 'window' ? 'false' : 'true', ui_menubar_enable: 'false', pause_nonactive: 'false',
     menu_driver: 'ozone', user_language: '3', menu_show_core_updater: 'false', menu_show_online_updater: 'false',
     input_joypad_driver: 'sdl2', input_autodetect_enable: 'true', input_max_users: '4', all_users_control_menu: 'true',
-    check_firmware_before_loading: 'false', video_driver: c.video_driver || 'gl',
+    check_firmware_before_loading: 'false', video_driver: 'gl',   // los filtros de Soplo son GLSL
+    video_shader_enable: opts._shader ? 'true' : 'false', auto_shaders_enable: 'false', video_shader_dir: path.join(emuDir('shaders'), 'shaders_glsl'),
   });
   for (const h of OFF_HOTKEYS) { c[`input_${h}`] = 'nul'; c[`input_${h}_btn`] = 'nul'; c[`input_${h}_axis`] = 'nul'; }
   Object.assign(c, {
@@ -221,9 +223,14 @@ async function launch(opts, { onProgress, onExit }) {
     if (opts.save === 'none') archiveAuto(sys, version);
     prepareSave(sys, version, opts.save);
     if (opts.save === 'none') fs.rmSync(path.join(statesDir(sys), contentName(version) + '.state.auto'), { force: true });
+    // filtro de pantalla: los shaders se bajan del servidor la primera vez que se elige uno
+    const flt = filterById(opts.filter);
+    if (flt && flt.ra && !fs.existsSync(path.join(emuDir('shaders'), 'soplo-version.json'))) await install('shaders', p => onProgress && onProgress({ name: 'shaders', ...p }));
+    opts._shader = flt && flt.ra ? path.join(emuDir('shaders'), 'shaders_glsl', ...flt.ra.split('/')) : null;
     const cfg = retroarchConfig(sys, gameKey, binds, opts);
     cwd = emuDir('retroarch'); exe = path.join(cwd, EXE.retroarch);
     args = ['-c', cfg, '-L', path.join(cwd, 'cores', S.core), rom];
+    if (opts._shader) args.unshift('--set-shader', opts._shader);
   } else {
     const home = path.join(store.savesDir(), 'mame');
     for (const d of ['cfg', 'nvram', 'sta', 'snap', 'diff', 'inp']) fs.mkdirSync(path.join(home, d), { recursive: true });
@@ -236,6 +243,8 @@ async function launch(opts, { onProgress, onExit }) {
       opts.mode === 'window' ? '-window' : '-nowindow'];
     if (opts.mode === 'window') args.push('-nomaximize');
     if (opts.save && opts.save.startsWith('slot:')) args.push('-state', opts.save.slice(5));
+    const flt = filterById(opts.filter);
+    if (flt && flt.mame) args.push('-video', 'bgfx', '-bgfx_path', path.join(cwd, 'bgfx'), '-bgfx_screen_chains', flt.mame);
   }
   const started = new Date();
   const child = spawn(exe, args, { cwd, detached: false, windowsHide: false, stdio: 'ignore' });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { MonitorDown } from 'lucide-react';
 
 // Banderas dibujadas (sin emoji, para que se vean igual en todas partes)
 export function Flag({ r, h = 12 }) {
@@ -71,3 +72,28 @@ export const normSearch = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-�
 
 // ¿Soplo en el navegador? (allí todo se juega al momento: no hay descargas)
 export const isWeb = () => !!(window.soplo && window.soplo.platform === 'web');
+
+// Nota (LaunchBox, 0-100) ponderada por votos: un 100 con 2 votos no adelanta a un 94 con 1.700
+export function score(g) {
+  if (g.rating == null) return -1;
+  const v = g.votes || 0;
+  return (g.rating * v + 60 * 8) / (v + 8);
+}
+export const ratingTitle = (g) => g.rating == null ? '' : `Nota de la comunidad de LaunchBox: ${g.rating}/100 (${(g.votes || 0).toLocaleString('es-ES')} voto${g.votes === 1 ? '' : 's'})`;
+export const favKey = (sys, id) => `${sys}/${id}`;
+// la app de escritorio, para las consolas que van justas en el navegador
+export const HEAVY = { n64: 'La Nintendo 64 va justa en el navegador: muchos juegos se ralentizan.' };
+export const desktopUrl = () => new URL('../descargas/Soplo-Setup.exe', document.baseURI).toString();
+
+// En el navegador, las consolas que van justas recomiendan la app de escritorio
+export function DesktopHint({ sys, compact }) {
+  if (!isWeb() || !HEAVY[sys]) return null;
+  return (
+    <div className={`hint ${compact ? 'compact' : ''}`} role="note">
+      <MonitorDown size={compact ? 16 : 20} />
+      <div><b>{HEAVY[sys]}</b> {compact ? 'Va mucho mejor en la app de Soplo para Windows.' : 'Para jugarlos a toda velocidad, usa la app de Soplo para Windows: mismo catálogo y misma cuenta, y los juegos corren con el emulador nativo.'}</div>
+      <a className="btn btn-primary btn-sm" href={desktopUrl()} download>Descargar para Windows</a>
+    </div>
+  );
+}
+

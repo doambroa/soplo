@@ -26,6 +26,8 @@
   window.EJS_disableDatabases = false;
   // partidas en este navegador; desde la barra del emulador se exportan e importan (y ahí están los filtros CRT, en Ajustes → Shaders)
   window.EJS_defaultOptions = P.options;
+  // los ajustes los decide Soplo (controles, filtro…): que EmulatorJS no se quede con los de la última vez
+  window.EJS_disableLocalStorage = true;
   window.EJS_onGameStart = () => P.onStart(window.EJS_emulator);
   // Esc sale (guardando), como en la app de escritorio
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); P.requestExit(); } }, true);

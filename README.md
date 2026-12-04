@@ -39,6 +39,8 @@ tools/    Scripts que generan el catálogo a partir de las ROMs (una sola vez, o
 ```
 
 - Los emuladores no van en el instalador: se bajan del servidor la primera vez que juegas a cada consola.
+- Géneros y notas: [LaunchBox Games DB](https://gamesdb.launchbox-app.com/) (nota media de la comunidad, de 0 a 100). Se bajan una vez y van dentro del catálogo: no hace falta internet para filtrar ni ordenar.
+- Filtros de pantalla (CRT, LCD) en escritorio: los [GLSL de libretro](https://github.com/libretro/glsl-shaders) en RetroArch y las cadenas bgfx de MAME; se bajan del servidor la primera vez que eliges uno.
 - Las ROMs se identifican por su CRC con las listas No-Intro; si un fichero no coincide con ningún volcado original, la ficha lo avisa.
 - Portadas: [libretro-thumbnails](https://github.com/libretro-thumbnails). Lomos de las cajas: [LaunchBox Games DB](https://gamesdb.launchbox-app.com/) (se guardan también en la carpeta de imágenes de cada consola, en `.../imgs/lomos`). Descripciones: Wikipedia. Se descargan una vez y se sirven desde tu servidor.
 
@@ -65,6 +67,7 @@ python3 tools/build_catalog.py ...  # las casa con No-Intro y MAME
 python3 tools/fetch_media.py ...    # portadas (solo las que falten)
 python3 tools/fetch_desc.py ...     # descripciones (solo las que falten)
 python3 tools/finalize.py ...       # junta todo en data/catalog.json
+python3 tools/match_meta.py ...     # géneros y notas (LaunchBox), una vez
 ```
 
 ### Compilar la app
