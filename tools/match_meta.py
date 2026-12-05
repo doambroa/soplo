@@ -66,6 +66,7 @@ for sid, gs in cat['systems'].items():
         if not genres and mg:
             x = MGEN.get(mg.split(' / ')[0].replace('&amp;', '&'))
             if x: genres = [x]
+        if g.get('demo'): genres = ['Demos'] + [x for x in genres if x != 'Recopilatorio']
         if genres: g['genres'] = list(dict.fromkeys(genres))
         elif 'genres' in g: del g['genres']
 json.dump(cat, open(OUT, 'w'), ensure_ascii=False)

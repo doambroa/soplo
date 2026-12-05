@@ -78,20 +78,20 @@ for keys in groups.values():
         if 'EUR' in vr or 'S' in vr: notes.append('PAL (50 Hz).')
         vers.append({'file': discs[0], 'discs': discs, 'root': 'psx', 'size': r['size'], 'name': key, 'regions': vr, 'rev': rev,
                      'langs': langs, 'tags': tags, # los CHD no llevan el CRC de la imagen: los nombres son de Redump y se dan por buenos (salvo demos, betas y discos sin licencia)
-                     'verified': not any(re.search(r'Demo|Unl|Beta|Proto', t) for t in tags), 'notes': notes})
+                     'verified': not any(re.search(r'Unl|Beta|Proto', t) for t in tags), 'notes': notes})
     def prio(v):
         bad = not v['verified'] or any(re.search(r'Beta|Proto|Demo|Sample|Unl|Kiosk', t) for t in v['tags'])
         return (bad, 0 if 'S' in v['regions'] else 1 if 'EUR' in v['regions'] else 2 if 'USA' in v['regions'] else 3, v['name'])
     vers.sort(key=prio)
-    # fuera los discos que no son juegos: demos de revista, discos de trucos (Action Replay…)
-    junk = lambda v: any(re.search(r'Demo|Unl', t) for t in v['tags']) or re.search(r'^(Euro Demo|Demo One|PlayStation Power|Official PlayStation|PlayStation Magazine)|Interactive CD Sampler|Demo Disc', v['name'])
-    if all(junk(v) for v in vers): continue
+    # fuera los discos de trucos (Action Replay, Cheat Master…: sin licencia, no son juegos); las demos se quedan
+    if all(any('Unl' in t for t in v['tags']) for v in vers): continue
+    demo = all(any('Demo' in t for t in v['tags']) or re.search(r'\bDemos?\b|Sampler|^Station \d|PlayStation Power|Official PlayStation|PSi2|Play ?Zone|Play Fun|Next Station|Planet PSX', v['name']) for v in vers)
     title = unarticle(base(vers[0]['name']))
     gid = slug(title)
     while gid in used: gid += 'x'
     used.add(gid)
     for i, v in enumerate(vers): v['id'] = f'{gid}-{i}'
-    games.append({'id': gid, 'title': title, 'versions': vers})
+    games.append({'id': gid, 'title': title, 'versions': vers, **({'demo': True} if demo else {})})
 games.sort(key=lambda g: g['title'].lower())
 cat = json.load(open(CAT))
 cat['systems']['psx'] = games
