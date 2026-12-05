@@ -102,7 +102,25 @@ const SYSTEMS = {
       ...dpad(['up', 'down', 'left', 'right']),
     ],
   },
-  mame: { name: 'MAME', short: 'MAME', emu: 'mame', buttons: [] },
+  // MAME: los controles de siempre de MAME (Ctrl, Alt, Espacio, Mayús, Z, X; 5 moneda, 1 empezar).
+  // En escritorio se escriben en su «Input (General)»; en el navegador (FBNeo) van al RetroPad como espera FBNeo.
+  mame: {
+    name: 'MAME', short: 'MAME', emu: 'mame',
+    buttons: [
+      { id: 'b1', label: 'Botón 1', retro: 'b', mame: 'P1_BUTTON1', pad: 'btn:0', key: 'ctrl' },
+      { id: 'b2', label: 'Botón 2', retro: 'a', mame: 'P1_BUTTON2', pad: 'btn:1', key: 'alt' },
+      { id: 'b3', label: 'Botón 3', retro: 'y', mame: 'P1_BUTTON3', pad: 'btn:2', key: 'space' },
+      { id: 'b4', label: 'Botón 4', retro: 'x', mame: 'P1_BUTTON4', pad: 'btn:3', key: 'shift' },
+      { id: 'b5', label: 'Botón 5', retro: 'l', mame: 'P1_BUTTON5', pad: 'btn:9', key: 'z' },
+      { id: 'b6', label: 'Botón 6', retro: 'r', mame: 'P1_BUTTON6', pad: 'btn:10', key: 'x' },
+      { id: 'coin', label: 'Moneda', retro: 'select', mame: 'COIN1', pad: 'btn:4', key: 'num5' },
+      { id: 'start', label: 'Empezar (1 jugador)', retro: 'start', mame: 'START1', pad: 'btn:6', key: 'num1' },
+      { id: 'up', label: 'Palanca ↑', retro: 'up', mame: 'P1_JOYSTICK_UP', pad: 'btn:11', key: 'up' },
+      { id: 'down', label: 'Palanca ↓', retro: 'down', mame: 'P1_JOYSTICK_DOWN', pad: 'btn:12', key: 'down' },
+      { id: 'left', label: 'Palanca ←', retro: 'left', mame: 'P1_JOYSTICK_LEFT', pad: 'btn:13', key: 'left' },
+      { id: 'right', label: 'Palanca →', retro: 'right', mame: 'P1_JOYSTICK_RIGHT', pad: 'btn:14', key: 'right' },
+    ],
+  },
 };
 // Game Boy y Game Boy Color se configuran juntos, igual que Master System y Game Gear
 const controlGroup = (sys) => (sys === 'gbc' ? 'gb' : sys === 'gg' ? 'sms' : sys);
@@ -149,4 +167,39 @@ const KEY_LABEL = (k) => {
   return k.length === 1 ? k.toUpperCase() : k.toUpperCase();
 };
 
-module.exports = { SYSTEMS, PAD, PAD_LABEL, RETRO, RESERVED_KEYS, resolve, keyFromCode, KEY_LABEL, controlGroup };
+// ── MAME (escritorio): de los controles de Soplo a las secuencias de MAME ──
+// Mandos por DirectInput (los ve todos): en un mando tipo Xbox A=1, B=2, X=3, Y=4, LB=5, RB=6, Back=7, Start=8.
+const MAME_PAD = { 'btn:0': 'BUTTON1', 'btn:1': 'BUTTON2', 'btn:2': 'BUTTON3', 'btn:3': 'BUTTON4', 'btn:9': 'BUTTON5', 'btn:10': 'BUTTON6',
+  'btn:4': 'BUTTON7', 'btn:6': 'BUTTON8', 'btn:7': 'BUTTON9', 'btn:8': 'BUTTON10', 'btn:11': 'HAT1UP', 'btn:12': 'HAT1DOWN', 'btn:13': 'HAT1LEFT', 'btn:14': 'HAT1RIGHT',
+  'axis:-1': 'YAXIS_UP_SWITCH', 'axis:+1': 'YAXIS_DOWN_SWITCH', 'axis:-0': 'XAXIS_LEFT_SWITCH', 'axis:+0': 'XAXIS_RIGHT_SWITCH',
+  'axis:-3': 'RYAXIS_NEG_SWITCH', 'axis:+3': 'RYAXIS_POS_SWITCH', 'axis:-2': 'RXAXIS_NEG_SWITCH', 'axis:+2': 'RXAXIS_POS_SWITCH',
+  'axis:+4': 'ZAXIS_POS_SWITCH', 'axis:+5': 'ZAXIS_NEG_SWITCH' };
+const MAME_KEY = { ctrl: 'LCONTROL', rctrl: 'RCONTROL', alt: 'LALT', ralt: 'RALT', shift: 'LSHIFT', rshift: 'RSHIFT', enter: 'ENTER', kp_enter: 'ENTER_PAD',
+  space: 'SPACE', tab: 'TAB', backspace: 'BACKSPACE', escape: 'ESC', minus: 'MINUS', equals: 'EQUALS', comma: 'COMMA', period: 'STOP', slash: 'SLASH',
+  semicolon: 'COLON', quote: 'QUOTE', leftbracket: 'OPENBRACE', rightbracket: 'CLOSEBRACE', backslash: 'BACKSLASH', backquote: 'TILDE', insert: 'INSERT',
+  del: 'DEL', home: 'HOME', end: 'END', pageup: 'PGUP', pagedown: 'PGDN', add: 'PLUS_PAD', subtract: 'MINUS_PAD', multiply: 'ASTERISK', divide: 'SLASH_PAD',
+  kp_period: 'DEL_PAD', up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT' };
+function mameKey(k) {
+  if (!k || k === 'nul') return null;
+  if (MAME_KEY[k]) return 'KEYCODE_' + MAME_KEY[k];
+  if (/^[a-z]$/.test(k)) return 'KEYCODE_' + k.toUpperCase();
+  if (/^num\d$/.test(k)) return 'KEYCODE_' + k.slice(3);
+  if (/^keypad\d$/.test(k)) return 'KEYCODE_' + k.slice(6) + '_PAD';
+  if (/^f\d+$/.test(k)) return 'KEYCODE_' + k.toUpperCase();
+  return null;
+}
+// la palanca responde también al stick izquierdo, como en MAME de serie
+const STICK = { P1_JOYSTICK_UP: 'YAXIS_UP_SWITCH', P1_JOYSTICK_DOWN: 'YAXIS_DOWN_SWITCH', P1_JOYSTICK_LEFT: 'XAXIS_LEFT_SWITCH', P1_JOYSTICK_RIGHT: 'XAXIS_RIGHT_SWITCH' };
+function mameSeqs(binds) {
+  const out = [];
+  for (const b of SYSTEMS.mame.buttons) {
+    const x = binds[b.id] || {};
+    const parts = [mameKey(x.key)];
+    if (MAME_PAD[x.pad]) parts.push('JOYCODE_1_' + MAME_PAD[x.pad]);
+    if (STICK[b.mame] && 'JOYCODE_1_' + STICK[b.mame] !== parts[1]) parts.push('JOYCODE_1_' + STICK[b.mame]);
+    out.push([b.mame, parts.filter(Boolean).join(' OR ') || 'NONE']);
+  }
+  return out;
+}
+
+module.exports = { mameSeqs, SYSTEMS, PAD, PAD_LABEL, RETRO, RESERVED_KEYS, resolve, keyFromCode, KEY_LABEL, controlGroup };

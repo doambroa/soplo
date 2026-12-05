@@ -324,3 +324,12 @@ html.embed .sidebar-footer{display:none}
 :root[data-theme="light"] .cart-foot{color:#4c5068}
 :root[data-theme="light"] .shelf-plank{background:linear-gradient(180deg,#d6d9e4,#bfc3d1 70%,#a9aebf);box-shadow:0 10px 24px rgba(20,24,46,.18)}
 :root[data-theme="light"] .typed{background:rgba(255,255,255,.9);color:var(--text-0);box-shadow:0 20px 60px rgba(20,24,46,.2)}
+
+/* Etiqueta con foto (Game Boy en la GBA, «Exclusivos de Game Boy Color») */
+.chip-pic{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 6px;border-radius:99px;border:1px solid var(--border);background:var(--bg-2);color:var(--text-1);font:500 13px var(--font);cursor:pointer;transition:all .15s;white-space:nowrap}
+.chip-pic:hover{border-color:var(--text-3);color:var(--text-0)}
+.chip-pic .pics{display:flex;align-items:flex-end;height:28px}
+.chip-pic .pics img{height:28px;width:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.chip-pic .pics img+img{height:23px;margin-left:-6px}
+.chip-pic.on{border-color:var(--accent);background:var(--accent-glow);color:var(--text-0)}
+.chip-pic.on svg{color:var(--accent)}

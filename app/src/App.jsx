@@ -8,7 +8,8 @@ import { useGamepadNav } from './gamepad';
 
 const CONSOLES = [
   { id: 'n64', name: 'Nintendo 64', blurb: 'Cartuchos de 64 bits' },
-  { id: 'gba', name: 'Game Boy Advance', blurb: 'Y los de Game Boy y Game Boy Color' },
+  { id: 'gba', name: 'Game Boy Advance', blurb: 'La portátil de 32 bits' },
+  { id: 'gb', name: 'Game Boy / Color', blurb: 'Game Boy y Game Boy Color' },
   { id: 'nes', name: 'NES', blurb: 'Nintendo de 8 bits' },
   { id: 'snes', name: 'Super Nintendo', blurb: 'Nintendo de 16 bits' },
   { id: 'sms', name: 'Master System', blurb: 'Sega de 8 bits' },
@@ -136,19 +137,25 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
   const pickGenre = (x) => { setGenre(x); LSset('genre:' + sys, x); };
   const pickSort = (x) => { setSort(x); LSset('sort', x); };
   const isFav = sys === 'fav';
+  const [gbcOnly, setGbcOnly] = useState(() => LSget('gbcOnly', false));
   const all = useMemo(() => {
     if (isFav) {
       const out = [];
-      for (const c of [...CONSOLES.map(c => c.id), 'gb', 'gbc']) for (const x of catalog.systems[c] || []) if ((prefs[favKey(c, x.id)] || {}).fav) out.push({ ...x, _sys: c });
+      for (const c of Object.keys(catalog.systems)) for (const x of catalog.systems[c] || []) if ((prefs[favKey(c, x.id)] || {}).fav) out.push({ ...x, _sys: c });
       return out.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     }
     let g = (catalog.systems[sys] || []).map(x => ({ ...x, _sys: sys }));
+    if (sys === 'gb') {   // Game Boy y Game Boy Color, juntas
+      g = g.concat((catalog.systems.gbc || []).map(x => ({ ...x, _sys: 'gbc' })));
+      if (gbcOnly) g = g.filter(x => x.gbcOnly);
+      g.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    }
     if (sys === 'gba' && showGB) {
       g = g.concat((catalog.systems.gb || []).map(x => ({ ...x, _sys: 'gb' })), (catalog.systems.gbc || []).map(x => ({ ...x, _sys: 'gbc' })));
       g.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     }
     return g;
-  }, [catalog, sys, showGB, isFav ? prefs : null]);
+  }, [catalog, sys, showGB, gbcOnly, isFav ? prefs : null]);
   const list = useMemo(() => {
     const nq = normSearch(q);
     const l = all.filter(g => (!only || g.versions.some(v => local[`${g._sys}/${v.id}`])) && (!genre || (g.genres || []).includes(genre))
@@ -164,7 +171,7 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
     const c = {}; for (const g of all) for (const x of g.genres || []) c[x] = (c[x] || 0) + 1;
     return Object.entries(c).sort((a, b) => b[1] - a[1]);
   }, [all]);
-  useEffect(() => { setLimit(120); }, [sys, q, only, showGB, genre, sort]);
+  useEffect(() => { setLimit(120); }, [sys, q, only, showGB, gbcOnly, genre, sort]);
   const nLocal = all.filter(g => g.versions.some(v => local[`${g._sys}/${v.id}`])).length;
   const name = isFav ? 'Favoritos' : CONSOLES.find(c => c.id === sys).name;
   const set = (p) => window.soplo.settings.set(p).then(setSettings);
@@ -175,7 +182,12 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
       <div className="page-header">
         <div><h1 className="page-title">{name}</h1><p className="page-sub">{offline && <span style={{ color: 'var(--gold)' }}><WifiOff size={12} style={{ verticalAlign: -1 }} /> Sin conexión: solo se puede jugar a lo descargado · </span>}{all.length.toLocaleString('es-ES')} juegos{isWeb() ? '' : ` · ${nLocal} descargados`}{list.length !== all.length ? ` · ${list.length.toLocaleString('es-ES')} a la vista` : ''}</p></div>
         <div className="page-actions">
-          {sys === 'gba' && <label className="check"><input type="checkbox" checked={showGB} onChange={e => set({ showGB: e.target.checked })} /> Mostrar juegos de GB</label>}
+          {sys === 'gba' && <button className={`chip-pic ${showGB ? 'on' : ''}`} aria-pressed={!!showGB} onClick={() => set({ showGB: !showGB })} title="Mezclar en la lista los juegos de Game Boy y Game Boy Color">
+            <span className="pics"><img src="consolas/gbdmg.webp" alt="" /><img src="consolas/gbc.webp" alt="" /></span>Con los de Game Boy y Color{showGB && <Check size={13} />}
+          </button>}
+          {sys === 'gb' && <button className={`chip-pic ${gbcOnly ? 'on' : ''}`} aria-pressed={gbcOnly} onClick={() => { setGbcOnly(!gbcOnly); LSset('gbcOnly', !gbcOnly); }} title="Solo los cartuchos que no funcionan en la Game Boy original">
+            <span className="pics"><img src="consolas/gbc.webp" alt="" /></span>Exclusivos de Game Boy Color{gbcOnly && <Check size={13} />}
+          </button>}
           {genres.length > 0 && <select className="select" value={genre} onChange={e => pickGenre(e.target.value)} aria-label="Género">
             <option value="">Todos los géneros</option>
             {genres.map(([x, n]) => <option key={x} value={x}>{x} ({n})</option>)}
@@ -236,7 +248,7 @@ function HomePage({ catalog, settings, local, progress, onSystem, onOpen, offlin
     if (g) recent.push({ sys: h.sys, game: { ...g, _sys: h.sys }, at: h.end });
     if (recent.length >= 10) break;
   }
-  const count = (id) => (catalog.systems[id] || []).length + (id === 'gba' ? (catalog.systems.gb || []).length + (catalog.systems.gbc || []).length : 0);
+  const count = (id) => (catalog.systems[id] || []).length + (id === 'gb' ? (catalog.systems.gbc || []).length : 0);
   const sample = (id) => (catalog.systems[id] || []).filter(g => g.media?.box).filter((g, i, a) => i % Math.max(1, Math.floor(a.length / 5)) === 0).slice(0, 5);
   return (
     <div className="page">
@@ -346,7 +358,7 @@ export default function App() {
 
   if (!settings) return null;
   const nFav = Object.entries(prefs).filter(([k, v]) => v && v.fav && !k.startsWith('_')).length;
-  const counts = catalog ? Object.fromEntries(CONSOLES.map(c => [c.id, (catalog.systems[c.id] || []).length])) : {};
+  const counts = catalog ? Object.fromEntries(CONSOLES.map(c => [c.id, (catalog.systems[c.id] || []).length + (c.id === 'gb' ? (catalog.systems.gbc || []).length : 0)])) : {};
   const open = (game, sys) => setSelected({ game, sys: sys || game._sys || page.slice(4) });
   const logout = async () => { setSettings(await window.soplo.auth.logout()); setCatalog(null); };
 

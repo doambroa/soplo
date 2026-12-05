@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Gamepad2, Keyboard, Info, RotateCcw, X } from 'lucide-react';
 import B from '../electron/buttons.js';
+import { isWeb } from './lib';
 const { SYSTEMS, PAD, RESERVED_KEYS, keyFromCode, KEY_LABEL, controlGroup } = B;
 
 // Tabla para editar los botones de una consola. base = lo que se hereda (por defecto o general)
@@ -80,15 +81,16 @@ export function ControlsPage() {
           <button key={id} className={`seg-btn ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>{n}</button>)}
       </div>
       <div className="card">
-        {tab === 'mame'
-          ? <div className="hint"><Info size={16} /><div>Los juegos de MAME se configuran dentro de MAME: pulsa <span className="kbd">Tab</span> durante la partida → <i>Input (this machine)</i> para ese juego o <i>Input (general)</i> para todos. MAME lo guarda solo. Para salir, <span className="kbd">Esc</span>.</div></div>
-          : <>
+        {tab === 'mame' && <div className="hint" style={{ marginBottom: 14 }}><Info size={16} /><div>{isWeb()
+            ? 'En el navegador las recreativas van con FBNeo, no con MAME: el menú de MAME (Tab) no existe aquí. Los controles son estos.'
+            : <>Estos controles se escriben en el <i>Input (General)</i> de MAME cada vez que juegas, y quitan lo que cambiaras con <span className="kbd">Tab</span> en <i>Input (This Machine)</i>: lo que vale es lo de Soplo. Para un juego en concreto, cámbialos desde su ficha. El mando, por DirectInput (tipo Xbox: A=1, B=2, X=3, Y=4, LB=5, RB=6).</>}</div></div>}
+        {<>
             <ControlsEditor sys={tab} value={controls.general[grp] || {}} base={{}} onChange={save} />
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <button className="btn btn-secondary btn-sm" onClick={() => save({})}><RotateCcw size={13} /> Volver a los de fábrica</button>
               {perGame > 0 && <span className="muted">{perGame} juego{perGame > 1 ? 's usan' : ' usa'} controles propios.</span>}
             </div>
-            {HOTKEYS}
+            {tab !== 'mame' && HOTKEYS}
           </>}
       </div>
     </div>

@@ -169,7 +169,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
               <button className={`seg-btn ${mode === 'full' ? 'on' : ''}`} onClick={() => pickMode('full')}><Maximize size={14} /> Pantalla completa</button>
               <button className={`seg-btn ${mode === 'window' ? 'on' : ''}`} onClick={() => pickMode('window')}><AppWindow size={14} /> En ventana</button>
             </div>
-            <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} disabled={sys === 'mame'} title={sys === 'mame' ? 'En MAME se configuran con Tab dentro del juego' : ownCtl ? 'Este juego usa controles propios' : 'Este juego usa los controles globales de la consola'}><Gamepad2 size={15} /> {sys === 'mame' ? 'Controles' : ownCtl ? 'Propios' : 'Globales'}</button>
+            <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} title={ownCtl ? 'Este juego usa controles propios' : 'Este juego usa los controles globales de la consola'}><Gamepad2 size={15} /> {ownCtl ? 'Propios' : 'Globales'}</button>
           </div>
           {filters.length > 0 && <label className="filter-pick">
             <Tv size={15} />

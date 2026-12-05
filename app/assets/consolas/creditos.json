@@ -40,5 +40,23 @@
   "file": "File:Sega-Mega-Drive-EU-Mk1-wController-FL.png",
   "license": "Public domain",
   "url": "https://commons.wikimedia.org/wiki/File:Sega-Mega-Drive-EU-Mk1-wController-FL.png"
+ },
+ {
+  "id": "gb",
+  "file": "File:Game-Boy-FL.png",
+  "license": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:Game-Boy-FL.png"
+ },
+ {
+  "id": "gbc",
+  "file": "File:Nintendo-Game-Boy-Color-FL.png",
+  "license": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:Nintendo-Game-Boy-Color-FL.png"
+ },
+ {
+  "id": "psx",
+  "file": "File:PSX-Console-wController.png",
+  "license": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:PSX-Console-wController.png"
  }
 ]

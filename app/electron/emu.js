@@ -7,7 +7,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const store = require('./store');
 const net = require('./net');
-const { SYSTEMS, RETRO, resolve } = require('./buttons');
+const { SYSTEMS, RETRO, resolve, mameSeqs } = require('./buttons');
 const { byId: filterById } = require('./filters');
 
 const EXE = { retroarch: 'retroarch.exe', mame: 'mame.exe' };
@@ -201,6 +201,29 @@ function prepareSave(sys, version, save) {
   }
 }
 
+// ── MAME: los controles de Soplo mandan ──
+// Se escriben en «Input (General)» (cfg/default.cfg) y se quita lo que hubiera en «Input (This Machine)»
+// del juego (cfg/<juego>.cfg), para que valga lo que configuras en Soplo, global o del juego.
+const xmlEsc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function writeMameInput(dir, set, binds) {
+  fs.mkdirSync(dir, { recursive: true });
+  const input = '    <input>\n' + mameSeqs(binds).map(([type, seq]) =>
+    `      <port type="${type}">\n        <newseq type="standard">${xmlEsc(seq)}</newseq>\n      </port>`).join('\n') + '\n    </input>';
+  const def = path.join(dir, 'default.cfg');
+  let x = '';
+  try { x = fs.readFileSync(def, 'utf8'); } catch (e) { /* no hay */ }
+  if (!/<system name="default">/.test(x)) x = '<?xml version="1.0"?>\n<!-- Soplo -->\n<mameconfig version="10">\n    <system name="default">\n    </system>\n</mameconfig>\n';
+  x = x.replace(/(<system name="default">)([\s\S]*?)(\n\s*<\/system>)/, (m, a, body, c) => a + body.replace(/\s*<input>[\s\S]*?<\/input>/, '') + '\n' + input + c);
+  fs.writeFileSync(def, x);
+  const own = path.join(dir, set + '.cfg');
+  try {
+    const y = fs.readFileSync(own, 'utf8');
+    // fuera las teclas cambiadas en ese juego (<newseq>); los DIP switches y demás se quedan
+    const z = y.replace(/\s*<port\b[^>]*[^/]>(?:(?!<\/port>)[\s\S])*?<newseq[\s\S]*?<\/port>/g, '').replace(/\s*<input>\s*<\/input>/g, '');
+    if (z !== y) fs.writeFileSync(own, z);
+  } catch (e) { /* el juego aún no tiene configuración */ }
+}
+
 // ── Lanzar ─────────────────────────────────────────────────────────────────────
 let running = null;
 async function launch(opts, { onProgress, onExit }) {
@@ -211,15 +234,16 @@ async function launch(opts, { onProgress, onExit }) {
   const lib = path.join(store.libraryDir(), sys);
   const gameKey = game.id;
   let exe, args, cwd;
+  // controles: los globales de la consola o los propios del juego
+  const controls = store.get().controls || {};
+  const k = `${sys}/${gameKey}`;
+  const own = (controls.use || {})[k] ? controls.use[k] === 'game' : Object.keys((controls.games || {})[k] || {}).length > 0;
+  const binds = resolve(sys, controls.general || {}, own ? (controls.games || {})[k] : null);
   if (S.emu === 'retroarch') {
     const rom = path.join(lib, romName(version));
     // núcleo nuevo que aún no tiene la copia instalada de RetroArch → se actualiza sola
     if (!fs.existsSync(path.join(emuDir('retroarch'), 'cores', S.core))) await install('retroarch', p => onProgress && onProgress({ name: 'retroarch', ...p }));
     if (!fs.existsSync(rom)) throw new Error('La ROM no está descargada');
-    const controls = store.get().controls || {};
-    const k = `${sys}/${gameKey}`;
-    const own = (controls.use || {})[k] ? controls.use[k] === 'game' : Object.keys((controls.games || {})[k] || {}).length > 0;
-    const binds = resolve(sys, controls.general || {}, own ? (controls.games || {})[k] : null);
     if (opts.save === 'none') archiveAuto(sys, version);
     prepareSave(sys, version, opts.save);
     if (opts.save === 'none') fs.rmSync(path.join(statesDir(sys), contentName(version) + '.state.auto'), { force: true });
@@ -236,10 +260,11 @@ async function launch(opts, { onProgress, onExit }) {
     for (const d of ['cfg', 'nvram', 'sta', 'snap', 'diff', 'inp']) fs.mkdirSync(path.join(home, d), { recursive: true });
     if (opts.save === 'none') { archiveAuto(sys, version); fs.rmSync(path.join(home, 'sta', version.mame, 'auto.sta'), { force: true }); }
     else prepareSave(sys, version, opts.save);
+    writeMameInput(path.join(home, 'cfg'), version.mame, binds);
     cwd = emuDir('mame'); exe = path.join(cwd, EXE.mame);
     args = [version.mame, '-rompath', lib, '-cfg_directory', path.join(home, 'cfg'), '-nvram_directory', path.join(home, 'nvram'),
       '-state_directory', path.join(home, 'sta'), '-snapshot_directory', path.join(home, 'snap'), '-diff_directory', path.join(home, 'diff'),
-      '-input_directory', path.join(home, 'inp'), '-homepath', home, '-skip_gameinfo', '-autosave', '-joystick',
+      '-input_directory', path.join(home, 'inp'), '-homepath', home, '-skip_gameinfo', '-autosave', '-joystick', '-joystickprovider', 'dinput',
       opts.mode === 'window' ? '-window' : '-nowindow'];
     if (opts.mode === 'window') args.push('-nomaximize');
     if (opts.save && opts.save.startsWith('slot:')) args.push('-state', opts.save.slice(5));
