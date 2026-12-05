@@ -117,6 +117,7 @@ ipcMain.handle('rom:download', async (_e, { sys, version }) => {
     const arc = !version.mame && version.arc;
     const files = version.mame
       ? [...version.files, ...(version.deps || []).map(d => `${d}.zip`)].map(f => ({ f, dst: path.join(sys, f) }))
+      : version.discs ? version.discs.map(f => ({ f, dst: path.join(sys, f) }))   // varios discos (PS1): todos
       : [{ f: null, dst: path.join(sys, arc ? path.join('.comprimidos', path.basename(version.file)) : path.basename(version.file)) }];
     const total = version.size || 0; let doneBytes = 0;
     for (const it of files) {

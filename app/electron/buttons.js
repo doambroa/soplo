@@ -102,6 +102,33 @@ const SYSTEMS = {
       ...dpad(['up', 'down', 'left', 'right']),
     ],
   },
+  // PlayStation: mando DualShock (con sticks analógicos). Núcleo SwanStation con la BIOS europea (SCPH-5502).
+  psx: {
+    name: 'PlayStation', short: 'PS1', emu: 'retroarch', core: 'swanstation_libretro.dll', bios: 'scph5502.bin',
+    buttons: [
+      { id: 'cross', label: '✕', retro: 'b', pad: 'btn:0', key: 'x' },
+      { id: 'circle', label: '○', retro: 'a', pad: 'btn:1', key: 'c' },
+      { id: 'square', label: '□', retro: 'y', pad: 'btn:2', key: 'z' },
+      { id: 'triangle', label: '△', retro: 'x', pad: 'btn:3', key: 's' },
+      { id: 'l1', label: 'L1', retro: 'l', pad: 'btn:9', key: 'q' },
+      { id: 'r1', label: 'R1', retro: 'r', pad: 'btn:10', key: 'e' },
+      { id: 'l2', label: 'L2', retro: 'l2', pad: 'axis:+4', key: 'num1' },
+      { id: 'r2', label: 'R2', retro: 'r2', pad: 'axis:+5', key: 'num3' },
+      { id: 'start', label: 'Start', retro: 'start', pad: 'btn:6', key: 'enter' },
+      { id: 'select', label: 'Select', retro: 'select', pad: 'btn:4', key: 'rshift' },
+      ...dpad(['up', 'down', 'left', 'right']),
+      { id: 'lu', label: 'Stick izq. ↑', retro: 'l_y_minus', pad: 'axis:-1', key: 't' },
+      { id: 'ld', label: 'Stick izq. ↓', retro: 'l_y_plus', pad: 'axis:+1', key: 'g' },
+      { id: 'll', label: 'Stick izq. ←', retro: 'l_x_minus', pad: 'axis:-0', key: 'f' },
+      { id: 'lr', label: 'Stick izq. →', retro: 'l_x_plus', pad: 'axis:+0', key: 'h' },
+      { id: 'ru', label: 'Stick der. ↑', retro: 'r_y_minus', pad: 'axis:-3', key: 'i' },
+      { id: 'rd', label: 'Stick der. ↓', retro: 'r_y_plus', pad: 'axis:+3', key: 'k' },
+      { id: 'rl', label: 'Stick der. ←', retro: 'r_x_minus', pad: 'axis:-2', key: 'j' },
+      { id: 'rr', label: 'Stick der. →', retro: 'r_x_plus', pad: 'axis:+2', key: 'l' },
+      { id: 'l3', label: 'L3', retro: 'l3', pad: 'btn:7', key: 'nul' },
+      { id: 'r3', label: 'R3', retro: 'r3', pad: 'btn:8', key: 'nul' },
+    ],
+  },
   // MAME: los controles de siempre de MAME (Ctrl, Alt, Espacio, Mayús, Z, X; 5 moneda, 1 empezar).
   // En escritorio se escriben en su «Input (General)»; en el navegador (FBNeo) van al RetroPad como espera FBNeo.
   mame: {
@@ -130,7 +157,7 @@ const RETRO = ['b', 'y', 'select', 'start', 'up', 'down', 'left', 'right', 'a', 
   'l_x_plus', 'l_x_minus', 'l_y_plus', 'l_y_minus', 'r_x_plus', 'r_x_minus', 'r_y_plus', 'r_y_minus'];
 
 // Teclas que Soplo reserva para sí (atajos dentro del juego)
-const RESERVED_KEYS = { escape: 'Salir del juego', f1: 'Menú de RetroArch', f2: 'Guardar partida', f4: 'Cargar partida', f6: 'Ranura anterior', f7: 'Ranura siguiente', f11: 'Pantalla completa', p: 'Pausa' };
+const RESERVED_KEYS = { f9: 'Abrir la tapa (cambiar disco)', f10: 'Siguiente disco', escape: 'Salir del juego', f1: 'Menú de RetroArch', f2: 'Guardar partida', f4: 'Cargar partida', f6: 'Ranura anterior', f7: 'Ranura siguiente', f11: 'Pantalla completa', p: 'Pausa' };
 
 // Combina los controles por defecto, los generales y los del juego: {botón: {pad, key}}
 function resolve(sys, general = {}, game = null) {

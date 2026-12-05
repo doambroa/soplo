@@ -68,6 +68,13 @@ const OFF_HOTKEYS = ['reset', 'frame_advance', 'rewind', 'netplay_game_watch', '
   'toggle_fullscreen', 'save_state', 'load_state', 'menu_toggle', 'exit_emulator', 'enable_hotkey', 'replay_slot_increase', 'replay_slot_decrease',
   'play_replay', 'record_replay', 'halt_replay'];
 
+// opciones de núcleo que pone Soplo si aún no están (las que cambies en RetroArch se respetan)
+function setCoreOptions(o) {
+  const f = path.join(store.dataDir(), 'RetroArch', 'core-options.cfg');
+  const c = readCfg(f); let changed = false;
+  for (const [k, v] of Object.entries(o)) if (c[k] == null) { c[k] = v; changed = true; }
+  if (changed) writeCfg(f, c);
+}
 function retroarchConfig(sys, gameKey, binds, opts) {
   const ra = emuDir('retroarch');
   const sv = path.join(store.savesDir(), sys);
@@ -96,7 +103,10 @@ function retroarchConfig(sys, gameKey, binds, opts) {
     // mando: Back/Select + … (Start = salir, RB = guardar, LB = cargar, Y = menú)
     input_enable_hotkey_btn: '4', input_exit_emulator_btn: '6', input_save_state_btn: '10', input_load_state_btn: '9', input_menu_toggle_btn: '3',
     quit_press_twice: 'false',
+    input_disk_eject_toggle: 'f9', input_disk_next: 'f10',
   });
+  // PS1: mando analógico (DualShock) en vez del digital
+  if (sys === 'psx') { c.input_libretro_device_p1 = '261'; setCoreOptions({ swanstation_GPU_ResolutionScale: '3', swanstation_Console_Region: 'Auto', swanstation_MemoryCards_Card1Type: 'PerGameTitle' }); }
   // jugador 1: lo que no se asigna queda vacío (el mando usa su perfil para el resto; jugadores 2-4, perfil automático)
   for (const r of RETRO) for (const suf of ['', '_btn', '_axis']) c[`input_player1_${r}${suf}`] = 'nul';
   const def = SYSTEMS[sys].buttons;
@@ -112,7 +122,8 @@ function retroarchConfig(sys, gameKey, binds, opts) {
 
 // ── Partidas guardadas ─────────────────────────────────────────────────────────
 // nombre de la ROM ya en disco (si venía comprimida, el del fichero de dentro)
-const romName = (version) => path.basename(version.member || version.file);
+// (los de varios discos se juegan con una lista .m3u que lleva el nombre de la edición)
+const romName = (version) => (version.discs && version.discs.length > 1 ? version.name + '.m3u' : path.basename(version.member || version.file));
 const contentName = (version) => romName(version).replace(/\.[^.]+$/, '');
 
 // Saca un fichero de un .zip/.7z con el 7-Zip que lleva la app
@@ -243,7 +254,13 @@ async function launch(opts, { onProgress, onExit }) {
     const rom = path.join(lib, romName(version));
     // núcleo nuevo que aún no tiene la copia instalada de RetroArch → se actualiza sola
     if (!fs.existsSync(path.join(emuDir('retroarch'), 'cores', S.core))) await install('retroarch', p => onProgress && onProgress({ name: 'retroarch', ...p }));
+    if (version.discs && version.discs.length > 1) fs.writeFileSync(rom, version.discs.join('\n') + '\n');
     if (!fs.existsSync(rom)) throw new Error('La ROM no está descargada');
+    // BIOS (PS1): se baja del servidor la primera vez
+    if (S.bios) {
+      const b = path.join(store.dataDir(), 'RetroArch', 'system', S.bios);
+      if (!fs.existsSync(b)) { fs.mkdirSync(path.dirname(b), { recursive: true }); await net.download('bios', { name: S.bios }, b, () => {}); }
+    }
     if (opts.save === 'none') archiveAuto(sys, version);
     prepareSave(sys, version, opts.save);
     if (opts.save === 'none') fs.rmSync(path.join(statesDir(sys), contentName(version) + '.state.auto'), { force: true });

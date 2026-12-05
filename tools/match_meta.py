@@ -6,7 +6,7 @@ Se hace una vez: es un catálogo retro y las notas ya no se mueven. La app no ne
 Uso: python3 match_meta.py catalog.json Metadata.xml Mame.xml salida.json"""
 import xml.etree.ElementTree as ET, json, re, sys, collections
 CAT, META, MAMEX, OUT = sys.argv[1:5]
-PLAT = {'Nintendo 64': 'n64', 'Nintendo Game Boy Advance': 'gba', 'Nintendo Entertainment System': 'nes', 'Super Nintendo Entertainment System': 'snes',
+PLAT = {'Sony Playstation': 'psx', 'Nintendo 64': 'n64', 'Nintendo Game Boy Advance': 'gba', 'Nintendo Entertainment System': 'nes', 'Super Nintendo Entertainment System': 'snes',
         'Sega Master System': 'sms', 'Sega Game Gear': 'gg', 'Sega Genesis': 'md', 'Arcade': 'mame', 'Nintendo Game Boy': 'gb', 'Nintendo Game Boy Color': 'gbc'}
 GEN = {'Action': 'Acción', 'Adventure': 'Aventura', 'Shooter': 'Disparos', 'Platform': 'Plataformas', 'Puzzle': 'Puzle', 'Role-Playing': 'Rol',
        'Strategy': 'Estrategia', 'Sports': 'Deportes', 'Racing': 'Carreras', 'Fighting': 'Lucha', "Beat 'em Up": "Beat 'em up", 'Education': 'Educativo',

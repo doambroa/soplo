@@ -15,6 +15,7 @@ const CONSOLES = [
   { id: 'sms', name: 'Master System', blurb: 'Sega de 8 bits' },
   { id: 'gg', name: 'Game Gear', blurb: 'La portátil de Sega' },
   { id: 'md', name: 'Mega Drive', blurb: 'Sega de 16 bits' },
+  { id: 'psx', name: 'PlayStation', blurb: 'La gris de Sony' },
   { id: 'mame', name: 'MAME', blurb: 'Recreativas' },
 ];
 

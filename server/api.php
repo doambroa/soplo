@@ -42,8 +42,10 @@ $PUBLIC = !empty($cfg['publico']);   // true = sin cuentas (no recomendado)
 //   api.php/rom/mame/<versión>/<fichero.zip>       (MAME: el set, su padre o su BIOS)
 if (!empty($_SERVER['PATH_INFO']) && preg_match('#^/rom/([a-z0-9]+)/([^/]+)/(.+)$#', $_SERVER['PATH_INFO'], $pm)) {
   $_GET['action'] = 'rom'; $_GET['sys'] = $pm[1]; $_GET['v'] = rawurldecode($pm[2]); $_GET['x'] = '1';
-  if ($pm[1] === 'mame') $_GET['f'] = rawurldecode($pm[3]);
+  if ($pm[1] === 'mame' || $pm[1] === 'psx') $_GET['f'] = rawurldecode($pm[3]);
 }
+// …/api.php/bios/<fichero>: el emulador del navegador guarda la BIOS con el nombre de la dirección
+if (!empty($_SERVER['PATH_INFO']) && preg_match('#^/bios/([A-Za-z0-9_.-]+)$#', $_SERVER['PATH_INFO'], $pm)) { $_GET['action'] = 'bios'; $_GET['name'] = $pm[1]; }
 $action = $_GET['action'] ?? '';
 $TOKEN = (string)($_SERVER['HTTP_X_GV_TOKEN'] ?? ($_GET['t'] ?? ''));
 $IS_POST = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
@@ -198,10 +200,33 @@ switch ($action) {
       if (!$p) out(['error' => 'No encuentro el fichero en el disco'], 404);
       sendFile($p, basename($want));
     }
-    $p = safeJoin($ROMS, $v['file']);
+    // consolas en otra carpeta (la PS1, en otro disco): 'roots' en config.php
+    $root = $ROMS;
+    if (!empty($v['root'])) {
+      $r = $cfg['roots'][$v['root']] ?? null;
+      if (!$r) out(['error' => 'Falta la carpeta de «' . $v['root'] . '» en config.php (roots)'], 500);
+      $root = rtrim(str_replace('\\', '/', (string)$r), '/');
+    }
+    if (!empty($v['discs'])) {
+      // juegos de varios discos: cada disco se pide por su nombre
+      $want = (string)($_GET['f'] ?? $v['discs'][0]);
+      if (!in_array($want, $v['discs'], true)) out(['error' => 'Disco no válido'], 400);
+      $p = safeJoin($root, $want);
+      if (!$p) out(['error' => 'No encuentro el disco en el disco duro: ' . $want], 404);
+      sendFile($p, basename($want));
+    }
+    $p = safeJoin($root, $v['file']);
     if (!$p) out(['error' => 'No encuentro la ROM en el disco: ' . $v['file']], 404);
     if (!empty($_GET['x']) && !empty($v['arc']) && !empty($v['member'])) extractMember($p, $v['member']);
     sendFile($p, basename($v['file']));
+
+  case 'bios':
+    // BIOS de las consolas que la necesitan (PS1): solo con cuenta, nunca a la vista
+    requireUser();
+    $n = preg_replace('/[^a-z0-9_.-]/', '', strtolower((string)($_GET['name'] ?? '')));
+    $p = __DIR__ . "/bios/$n";
+    if (!$n || !is_file($p)) out(['error' => 'BIOS no disponible en el servidor'], 404);
+    sendFile($p, $n);
 
   case 'emu':
     requireUser();

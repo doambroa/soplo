@@ -82,7 +82,7 @@ export function score(g) {
 export const ratingTitle = (g) => g.rating == null ? '' : `Nota de la comunidad de LaunchBox: ${g.rating}/100 (${(g.votes || 0).toLocaleString('es-ES')} voto${g.votes === 1 ? '' : 's'})`;
 export const favKey = (sys, id) => `${sys}/${id}`;
 // la app de escritorio, para las consolas que van justas en el navegador
-export const HEAVY = { n64: 'La Nintendo 64 va justa en el navegador: muchos juegos se ralentizan.' };
+export const HEAVY = { n64: 'La Nintendo 64 va justa en el navegador: muchos juegos se ralentizan.', psx: 'La PlayStation va justa en el navegador, y cada disco (cientos de MB) se baja entero antes de empezar.' };
 export const desktopUrl = () => new URL('../descargas/Soplo-Setup.exe', document.baseURI).toString();
 
 // En el navegador, las consolas que van justas recomiendan la app de escritorio

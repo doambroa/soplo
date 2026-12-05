@@ -68,6 +68,8 @@ python3 tools/fetch_media.py ...    # portadas (solo las que falten)
 python3 tools/fetch_desc.py ...     # descripciones (solo las que falten)
 python3 tools/finalize.py ...       # junta todo en data/catalog.json
 python3 tools/match_meta.py ...     # géneros y notas (LaunchBox), una vez
+python3 tools/mark_cgb.py ...       # exclusivos de Game Boy Color (cabecera de la ROM)
+python3 tools/build_psx.py ...      # PlayStation: CHD con nombres de Redump, ediciones agrupadas con retool + LaunchBox
 ```
 
 ### Compilar la app

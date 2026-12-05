@@ -3,7 +3,7 @@ import json, os, re, sys, io, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 CAT, THUMBS, OUT = sys.argv[1:4]
-REPO = {'n64': 'Nintendo_-_Nintendo_64', 'gba': 'Nintendo_-_Game_Boy_Advance', 'gb': 'Nintendo_-_Game_Boy', 'gbc': 'Nintendo_-_Game_Boy_Color', 'mame': 'MAME',
+REPO = {'psx': 'Sony_-_PlayStation', 'n64': 'Nintendo_-_Nintendo_64', 'gba': 'Nintendo_-_Game_Boy_Advance', 'gb': 'Nintendo_-_Game_Boy', 'gbc': 'Nintendo_-_Game_Boy_Color', 'mame': 'MAME',
         'nes': 'Nintendo_-_Nintendo_Entertainment_System', 'sms': 'Sega_-_Master_System_-_Mark_III', 'gg': 'Sega_-_Game_Gear',
         'md': 'Sega_-_Mega_Drive_-_Genesis', 'snes': 'Nintendo_-_Super_Nintendo_Entertainment_System'}
 def tn(name): return re.sub(r'[&*/:`<>?\\|"]', '_', name)

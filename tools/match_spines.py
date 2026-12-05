@@ -2,7 +2,7 @@
 Uso: python3 match_spines.py catalog.json Metadata.xml lomos.json"""
 import xml.etree.ElementTree as ET, json, re, sys, collections
 CAT, META, OUT = sys.argv[1:4]
-PLAT = {'Nintendo 64': 'n64', 'Nintendo Game Boy Advance': 'gba', 'Nintendo Entertainment System': 'nes', 'Super Nintendo Entertainment System': 'snes',
+PLAT = {'Sony Playstation': 'psx', 'Nintendo 64': 'n64', 'Nintendo Game Boy Advance': 'gba', 'Nintendo Entertainment System': 'nes', 'Super Nintendo Entertainment System': 'snes',
         'Sega Master System': 'sms', 'Sega Game Gear': 'gg', 'Sega Genesis': 'md', 'Arcade': 'mame', 'Nintendo Game Boy': 'gb', 'Nintendo Game Boy Color': 'gbc'}
 # preferencia de región del lomo: España, Europa, mundial, Norteamérica, sin región, Japón
 PREF = ['Spain', 'Europe', 'World', 'United Kingdom', 'North America', 'United States', None, 'Japan']

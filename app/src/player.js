@@ -9,7 +9,7 @@ const OPTIONS = {
   n64: { 'mupen64plus-43screensize': '320x240', 'mupen64plus-EnableNativeResFactor': '0', 'mupen64plus-FrameDuping': 'True', 'mupen64plus-MultiSampling': '0',
     'mupen64plus-txFilterMode': 'None', 'mupen64plus-EnableFBEmulation': 'True', 'mupen64plus-rdp-plugin': 'gliden64', 'mupen64plus-rsp-plugin': 'hle' },
 };
-const CORE = { n64: 'n64', gba: 'gba', gb: 'gb', gbc: 'gb', nes: 'nes', snes: 'snes', sms: 'segaMS', gg: 'segaGG', md: 'segaMD', mame: 'arcade' };
+const CORE = { n64: 'n64', gba: 'gba', gb: 'gb', gbc: 'gb', nes: 'nes', snes: 'snes', sms: 'segaMS', gg: 'segaGG', md: 'segaMD', mame: 'arcade', psx: 'psx' };
 // RetroPad → índice de EmulatorJS
 const IDX = { b: 0, y: 1, select: 2, start: 3, up: 4, down: 5, left: 6, right: 7, a: 8, x: 9, l: 10, r: 11, l2: 12, r2: 13, l3: 14, r3: 15,
   l_x_plus: 16, l_x_minus: 17, l_y_plus: 18, l_y_minus: 19, r_x_plus: 20, r_x_minus: 21, r_y_plus: 22, r_y_minus: 23 };
@@ -87,6 +87,11 @@ export async function openPlayer(o) {
     if (!v.parent && deps[0]) parentUrl = o.romUrl('mame', v, `${deps[0]}.zip`);
     const bios = deps.find((d, i) => !( !v.parent && i === 0));
     if (bios) biosUrl = o.romUrl('mame', v, `${bios}.zip`);
+  } else if (v.discs) {
+    // PS1: el disco elegido (en el navegador no se cambia de disco en marcha) y la BIOS del servidor
+    const disc = v.discs.includes(o.disc) ? o.disc : v.discs[0];
+    gameUrl = o.romUrl(o.sys, v, disc);
+    biosUrl = o.biosUrl('scph5502.bin');
   } else {
     gameUrl = o.romUrl(o.sys, v, (v.member || v.file).split('/').pop());
   }

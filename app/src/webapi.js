@@ -27,6 +27,11 @@ export function romUrl(sys, version, file) {
   const t = LS.get('token', null); if (t) u.searchParams.set('t', t);
   return u.toString();
 }
+export function biosUrl(name) {
+  const u = new URL(API + `/bios/${encodeURIComponent(name)}`);
+  const t = LS.get('token', null); if (t) u.searchParams.set('t', t);
+  return u.toString();
+}
 async function api(action, { method = 'GET', body, query, raw } = {}) {
   let r;
   try {
@@ -82,7 +87,7 @@ const web = {
       const own = (controls.use || {})[k] ? controls.use[k] === 'game' : Object.keys((controls.games || {})[k] || {}).length > 0;
       const binds = B.resolve(opts.sys, controls.general || {}, own ? (controls.games || {})[k] : null);
       const started = new Date();
-      await openPlayer({ ...opts, binds, saveKey: saveKey(opts.sys, opts.version), api, apiUrl, romUrl,
+      await openPlayer({ ...opts, binds, saveKey: saveKey(opts.sys, opts.version), api, apiUrl, romUrl, biosUrl,
         onExit: () => {
           const h = LS.get('history', []);
           h.unshift({ sys: opts.sys, game: opts.game.id, title: opts.game.title, version: opts.version.id, start: started.toISOString(), end: new Date().toISOString() });

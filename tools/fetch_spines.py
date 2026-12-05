@@ -9,7 +9,9 @@ LIST, ROMS, MEDIA = sys.argv[1:4]
 LIMIT = float(os.environ.get('SPINE_LIMIT', '1e9')); T0 = time.time()
 FOLDER = {'n64': 'Nintendo/64/roms/images/lomos', 'gba': 'Nintendo/GBA/roms/Game Boy Advance/imgs/lomos', 'gb': 'Nintendo/GBA/roms/Game Boy/imgs/lomos',
           'gbc': 'Nintendo/GBA/roms/Game Boy Color/imgs/lomos', 'nes': 'Nintendo/NES/roms/roms base/imgs/lomos', 'snes': 'Nintendo/SNES/roms/imgs/lomos',
-          'sms': 'Sega/Master System/roms/imgs/lomos', 'gg': 'Sega/Game Gear/roms/Imgs/lomos', 'md': 'Sega/Mega-Drive - Genesis/roms/Imgs/lomos', 'mame': 'MAME/imgs/lomos'}
+          'sms': 'Sega/Master System/roms/imgs/lomos', 'gg': 'Sega/Game Gear/roms/Imgs/lomos', 'md': 'Sega/Mega-Drive - Genesis/roms/Imgs/lomos', 'mame': 'MAME/imgs/lomos',
+          # la PS1 está en otro disco (I:): en el PC conectado se monta al lado de «Emuladores y roms»
+          'psx': os.environ.get('PSX_LOMOS', '../PSX EUR ROMS/imgs/lomos')}
 UA = {'User-Agent': 'Soplo/1.0 (https://github.com/doambroa)'}
 safe = lambda s: re.sub(r'[<>:"/\\|?*]', '', s).strip().rstrip('.')
 def work(it):

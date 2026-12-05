@@ -51,6 +51,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
 
   const remember = (patch, k = key) => window.soplo.prefs.game({ key: k, patch }).then(v => { onPrefs && onPrefs(k, v); return v; });
   const [fav, setFav] = useState(!!pref.fav);
+  const [disc, setDisc] = useState(null);
   const toggleFav = () => { setFav(!fav); remember({ fav: !fav }); };
   // filtro de pantalla: uno por consola (lo que elijas aquí vale para todos sus juegos)
   const fkey = `_sys/${sys}`;
@@ -74,7 +75,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
   };
   const play = async () => {
     setBusy(true);
-    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save, filter: filter === 'none' ? null : filter }); onLaunched && onLaunched(); }
+    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save, disc, filter: filter === 'none' ? null : filter }); onLaunched && onLaunched(); }
     catch (e) { onToast(e.message, true); }
     setBusy(false);
   };
@@ -92,7 +93,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
       <div className="jp-overlay" onClick={onClose} />
       <aside className="jp-panel" aria-label={game.title}>
         <div className="jp-header">
-          <span className="muted">{({ n64: 'Nintendo 64', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', snes: 'Super Nintendo', sms: 'Master System', gg: 'Game Gear', md: 'Mega Drive', mame: 'MAME' })[sys] || sys}</span>
+          <span className="muted">{({ n64: 'Nintendo 64', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', snes: 'Super Nintendo', sms: 'Master System', gg: 'Game Gear', md: 'Mega Drive', psx: 'PlayStation', mame: 'MAME' })[sys] || sys}</span>
           <span style={{ display: 'flex', gap: 4 }}>
             <button className={`btn btn-ghost btn-sm fav-btn ${fav ? 'on' : ''}`} onClick={toggleFav} aria-pressed={fav} aria-label={fav ? 'Quitar de favoritos' : 'Añadir a favoritos'} title={fav ? 'Quitar de favoritos' : 'Añadir a favoritos'}><Star size={16} fill={fav ? 'currentColor' : 'none'} /></button>
             <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
@@ -136,6 +137,16 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
             <div className="jp-sec">
               <span className="label">Particularidades</span>
               <ul className="notes">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </div>
+          )}
+
+          {isWeb() && version.discs && version.discs.length > 1 && (
+            <div className="jp-sec">
+              <span className="label">Disco</span>
+              <div className="seg" role="radiogroup">
+                {version.discs.map((d, i) => <button key={d} className={`seg-btn ${(disc || version.discs[0]) === d ? 'on' : ''}`} role="radio" aria-checked={(disc || version.discs[0]) === d} onClick={() => setDisc(d)}>Disco {i + 1}</button>)}
+              </div>
+              <p className="muted">En el navegador no se cambia de disco en marcha: cuando el juego pida el siguiente, guarda en la tarjeta de memoria, sal y entra con el otro disco. La tarjeta es la misma para todos.</p>
             </div>
           )}
 

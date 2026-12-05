@@ -19,7 +19,7 @@ const FILTERS = [
 // los recomendados de cada consola salen primero
 const RECOMMENDED = {
   nes: ['crt-royale', 'crt-geom'], snes: ['crt-royale', 'crt-guest'], md: ['crt-royale', 'crt-geom'], sms: ['crt-geom', 'crt-royale'],
-  n64: ['crt-guest', 'crt-easymode'], mame: ['crt-geom-deluxe', 'crt-geom'], gb: ['gameboy', 'lcd-gbc'], gbc: ['lcd-gbc', 'lcd3x'], gba: ['lcd-gba', 'lcd3x'], gg: ['lcd3x', 'crt-geom'],
+  n64: ['crt-guest', 'crt-easymode'], psx: ['crt-royale', 'crt-guest'], mame: ['crt-geom-deluxe', 'crt-geom'], gb: ['gameboy', 'lcd-gbc'], gbc: ['lcd-gbc', 'lcd3x'], gba: ['lcd-gba', 'lcd3x'], gg: ['lcd3x', 'crt-geom'],
 };
 // en escritorio, MAME solo tiene sus cadenas bgfx (no los shaders de RetroArch)
 function filtersFor(sys, web) {

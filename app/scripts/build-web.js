@@ -28,7 +28,7 @@ if (ejsData) {
   fs.cpSync(path.join(ejsData, 'compression'), path.join(dst, 'compression'), { recursive: true });
   fs.mkdirSync(path.join(dst, 'localization'), { recursive: true });
   for (const f of ['es-ES.json', 'en-US.json']) fs.copyFileSync(path.join(ejsData, 'localization', f), path.join(dst, 'localization', f));
-  const cores = ['mupen64plus_next', 'mgba', 'gambatte', 'fceumm', 'snes9x', 'genesis_plus_gx', 'smsplus', 'fbneo'];
+  const cores = ['mupen64plus_next', 'mgba', 'gambatte', 'fceumm', 'snes9x', 'genesis_plus_gx', 'smsplus', 'fbneo', 'pcsx_rearmed'];
   for (const c of cores) {
     for (const suf of ['-wasm.data', '-legacy-wasm.data']) {
       const f = path.join(ejsData, 'cores', c + suf); if (fs.existsSync(f)) fs.copyFileSync(f, path.join(dst, 'cores', c + suf));
