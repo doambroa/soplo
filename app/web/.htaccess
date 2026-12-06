@@ -4,3 +4,13 @@ DirectoryIndex index.html
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
 </IfModule>
+
+# Varios hilos para el emulador (PS1 y N64): la página de Soplo se aísla del resto de webs.
+# - Document-Isolation-Policy: aísla Soplo aunque vaya dentro de GameVault, sin tocar a GameVault (Chrome/Edge 137+).
+# - COOP + COEP: lo mismo cuando se abre Soplo directamente.
+# Soplo no carga nada de otros dominios; donde el navegador no lo soporte, se juega como antes, con un solo hilo.
+<IfModule mod_headers.c>
+  Header always set Document-Isolation-Policy "isolate-and-credentialless"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Embedder-Policy "credentialless"
+</IfModule>

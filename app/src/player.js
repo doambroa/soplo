@@ -4,6 +4,8 @@ import { byId as filterById } from '../electron/filters.js';
 // El marco (player.html) lee esta configuración de window.parent.__soploPlayer.
 // Opciones de partida de EmulatorJS: guardar en el navegador y la pila cada 30 s.
 // En N64 se baja la resolución interna y se repiten fotogramas si no llega: en el navegador no hay recompilador y va justo.
+// PS1 y N64 con varios hilos cuando el navegador lo permite (página aislada): los gráficos van en su propio hilo
+const THREADED = { psx: { pcsx_rearmed_gpu_thread_rendering: 'async' }, n64: { 'mupen64plus-ThreadedRenderer': 'True' } };
 const COMMON = { 'save-state-location': 'browser', 'save-save-interval': '30' };
 const OPTIONS = {
   n64: { 'mupen64plus-43screensize': '320x240', 'mupen64plus-EnableNativeResFactor': '0', 'mupen64plus-FrameDuping': 'True', 'mupen64plus-MultiSampling': '0',
@@ -65,6 +67,8 @@ export const saveBase = (title, key) => `${title} [${key}]`.replace(/[#<$+%>!`&*
 export const STATE_SLOT = (b) => b + '.state', STATE_AUTO = (b) => b + ' (auto).state', THUMB_AUTO = (b) => b + ' (auto).png', WHEN_AUTO = (b) => b + ' (auto).at';
 
 let current = null;
+const threadsOk = (sys) => !!(THREADED[sys] && window.crossOriginIsolated && typeof SharedArrayBuffer === 'function');
+
 export async function openPlayer(o) {
   if (current) current.close(true);
   const B = (await import('../electron/buttons.js')).default;
@@ -110,7 +114,7 @@ export async function openPlayer(o) {
   });
 
   window.__soploPlayer = {
-    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: base, options: { ...COMMON, ...(OPTIONS[o.sys] || {}), ...(o.filter && filterById(o.filter) && filterById(o.filter).web ? { shader: filterById(o.filter).web } : {}) },
+    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: base, threads: threadsOk(o.sys), options: { ...COMMON, ...(OPTIONS[o.sys] || {}), ...(threadsOk(o.sys) ? THREADED[o.sys] : {}), ...(o.filter && filterById(o.filter) && filterById(o.filter).web ? { shader: filterById(o.filter).web } : {}) },
     controls: ejsControls(o.sys, o.binds || {}, S.buttons || []), dataPath: new URL('ejs/', document.baseURI).toString(),
     onStart() { msg(''); },
     requestExit() { current && current.close(); },

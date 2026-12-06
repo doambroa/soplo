@@ -28,9 +28,12 @@ if (ejsData) {
   fs.cpSync(path.join(ejsData, 'compression'), path.join(dst, 'compression'), { recursive: true });
   fs.mkdirSync(path.join(dst, 'localization'), { recursive: true });
   for (const f of ['es-ES.json', 'en-US.json']) fs.copyFileSync(path.join(ejsData, 'localization', f), path.join(dst, 'localization', f));
+  const THREADED = ['pcsx_rearmed', 'mupen64plus_next'];
   const cores = ['mupen64plus_next', 'mgba', 'gambatte', 'fceumm', 'snes9x', 'genesis_plus_gx', 'smsplus', 'fbneo', 'pcsx_rearmed'];
   for (const c of cores) {
-    for (const suf of ['-wasm.data', '-legacy-wasm.data']) {
+    // PS1 y N64 también en su versión de varios hilos (solo se usa si el navegador aísla la página)
+    const sufs = ['-wasm.data', '-legacy-wasm.data', ...(THREADED.includes(c) ? ['-thread-wasm.data', '-thread-legacy-wasm.data'] : [])];
+    for (const suf of sufs) {
       const f = path.join(ejsData, 'cores', c + suf); if (fs.existsSync(f)) fs.copyFileSync(f, path.join(dst, 'cores', c + suf));
     }
     const r = path.join(ejsData, 'cores', 'reports', c + '.json'); if (fs.existsSync(r)) fs.copyFileSync(r, path.join(dst, 'cores', 'reports', c + '.json'));
