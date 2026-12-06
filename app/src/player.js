@@ -65,6 +65,8 @@ export const saveBase = (title, key) => `${title} [${key}]`.replace(/[#<$+%>!`&*
 export const STATE_SLOT = (b) => b + '.state', STATE_AUTO = (b) => b + ' (auto).state', THUMB_AUTO = (b) => b + ' (auto).png', WHEN_AUTO = (b) => b + ' (auto).at';
 
 let current = null;
+// botón «atrás» del móvil: cierra el juego guardando (devuelve si había juego abierto)
+export const closePlayer = () => { if (!current) return false; current.close(); return true; };
 export async function openPlayer(o) {
   if (current) current.close(true);
   const B = (await import('../electron/buttons.js')).default;
@@ -74,6 +76,7 @@ export async function openPlayer(o) {
   overlay.innerHTML = `<div class="player-box"><div class="player-bar"><b></b><span class="player-msg"></span><button class="player-btn" data-act="full" title="Pantalla completa">⛶</button><button class="player-btn exit" data-act="exit">Salir y guardar</button></div><iframe class="player-frame" allow="autoplay; fullscreen; gamepad" title="Juego"></iframe></div>`;
   overlay.querySelector('b').textContent = o.game.title;
   document.body.appendChild(overlay);
+  try { window.SoploAndroid && window.SoploAndroid.playing(true); } catch (e) { /* nada */ }
   const box = overlay.querySelector('.player-box');
   if (o.mode !== 'window' && box.requestFullscreen) box.requestFullscreen().catch(() => {});
   const msg = (t) => { overlay.querySelector('.player-msg').textContent = t || ''; };
@@ -129,6 +132,7 @@ export async function openPlayer(o) {
     if (loadState) URL.revokeObjectURL(loadState);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     overlay.remove(); current = null; delete window.__soploPlayer;
+    try { window.SoploAndroid && window.SoploAndroid.playing(false); } catch (e) { /* nada */ }
     o.onExit && o.onExit();
   };
   current = { close };

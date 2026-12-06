@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library, Check, WifiOff, Star, MonitorDown } from 'lucide-react';
+import { Menu, Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library, Check, WifiOff, Star, MonitorDown, Smartphone } from 'lucide-react';
 import GamePanel from './GamePanel';
 import Shelf from './Shelf';
 import { ControlsPage } from './Controls';
-import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch, score, ratingTitle, favKey, DesktopHint } from './lib';
+import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch, score, ratingTitle, favKey, DesktopHint, desktopUrl } from './lib';
 import { useGamepadNav } from './gamepad';
 
 const CONSOLES = [
@@ -283,7 +283,14 @@ function SettingsPage({ settings, setSettings, emuStatus, onLogout, onToast }) {
           <p>Has entrado como <b>{settings.user?.display || settings.user?.user}</b> (cuenta de GameVault).</p>
           <div><button className="btn btn-secondary btn-md" onClick={onLogout}><LogOut size={14} /> Salir</button></div>
         </div>
-        {isWeb() ? <div className="card"><span className="label">En el navegador</span><p className="muted">Los juegos corren dentro de la página (EmulatorJS). Las partidas se guardan en este navegador; desde la barra del emulador puedes exportarlas e importarlas. Para la Nintendo 64, mejor la app de escritorio.</p></div> : <>
+        {isWeb() ? <><div className="card"><span className="label">En el navegador</span><p className="muted">Los juegos corren dentro de la página (EmulatorJS). Las partidas se guardan en este navegador; desde la barra del emulador puedes exportarlas e importarlas. Para la Nintendo 64, mejor la app de escritorio.</p></div>
+          <div className="card"><span className="label">Apps de Soplo</span>
+            <p className="muted">Mismo catálogo y misma cuenta. En Windows los juegos van con emuladores nativos (para N64 y PlayStation, lo mejor); en Android, a pantalla completa y con mando físico o táctil.</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <a className="btn btn-secondary btn-md" href={desktopUrl()} download><MonitorDown size={15} /> Para Windows</a>
+              <a className="btn btn-secondary btn-md" href={desktopUrl().replace('Soplo-Setup.exe', 'Soplo.apk')} download><Smartphone size={15} /> Para Android</a>
+            </div>
+          </div></> : <>
         <div className="card">
           <span className="label">Servidor</span>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -324,6 +331,18 @@ export default function App() {
   const [progress, setProgress] = useState({});
   const [page, setPage] = useState('home');
   const [selected, setSelected] = useState(null);
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => { setNavOpen(false); }, [page]);
+  // botón «atrás» de Android (app de Soplo): juego → ficha → menú → inicio; si no queda nada, sale
+  const backRef = useRef(null);
+  backRef.current = () => {
+    if (window.__soploClosePlayer && window.__soploClosePlayer()) return true;
+    if (selected) { setSelected(null); return true; }
+    if (navOpen) { setNavOpen(false); return true; }
+    if (page !== 'home') { setPage('home'); return true; }
+    return false;
+  };
+  useEffect(() => { window.__soploBack = () => backRef.current(); }, []);
   const [prefs, setPrefs] = useState({});
   const [toast, setToast] = useState(null);
   const [emuStatus, setEmuStatus] = useState({});
@@ -368,7 +387,13 @@ export default function App() {
       <Titlebar info={settings.user ? `${settings.user.display || settings.user.user} · ${settings.server.replace(/^https?:\/\//, '').replace(/\/api\.php$/, '')}` : ''} />
       {!settings.loggedIn ? <Login settings={settings} onDone={s => { setSettings(s); }} /> : (
         <div className="body">
-          <nav className="sidebar" aria-label="Menú">
+          {/* móvil: barra de arriba con el menú desplegable */}
+          <div className="mbar">
+            <button className="mbar-btn" onClick={() => setNavOpen(true)} aria-label="Abrir el menú" aria-expanded={navOpen}><Menu size={20} /></button>
+            <span className="mbar-title">{page === 'home' ? 'Soplo' : page === 'sys:fav' ? 'Favoritos' : page.startsWith('sys:') ? (CONSOLES.find(c => c.id === page.slice(4)) || {}).name : page === 'controls' ? 'Controles' : 'Ajustes'}</span>
+          </div>
+          {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
+          <nav className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="Menú">
             <div className="nav">
               <button className={`nav-item ${page === 'home' ? 'active' : ''}`} onClick={() => setPage('home')} data-nav><Home size={15} /> Inicio</button>
               <button className={`nav-item ${page === 'sys:fav' ? 'active' : ''}`} onClick={() => setPage('sys:fav')} data-nav><Star size={15} /> Favoritos<span className="nav-count">{nFav || ''}</span></button>

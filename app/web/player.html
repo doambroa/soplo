@@ -28,6 +28,19 @@
   window.EJS_defaultOptions = P.options;
   // los ajustes los decide Soplo (controles, filtro…): que EmulatorJS no se quede con los de la última vez
   window.EJS_disableLocalStorage = true;
+  // App de Android: «Exportar partida» descarga un blob, que la WebView no sabe guardar: se le pasa a la app
+  if (window.SoploAndroid) {
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download && /^blob:/.test(this.href)) {
+        const name = this.download;
+        fetch(this.href).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }))
+          .then(d => window.SoploAndroid.saveFile(name, String(d).split(',')[1] || '', 'application/octet-stream'));
+        return;
+      }
+      return click.call(this);
+    };
+  }
   window.EJS_onGameStart = () => P.onStart(window.EJS_emulator);
   // Esc sale (guardando), como en la app de escritorio
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); P.requestExit(); } }, true);

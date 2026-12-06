@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Download, Play, Trash2, Gamepad2, Maximize, AppWindow, Loader2, Info, Star, Tv } from 'lucide-react';
-import { isWeb, Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl, ratingTitle, DesktopHint } from './lib';
+import { isWeb, Flag, REGION_NAME, REGION_LONG, sidesOf, versionsIn, defaultSide, defaultVersion, shownRegion, versionLabel, fmtSize, fmtWhen, mediaUrl, ratingTitle, DesktopHint, isMobile } from './lib';
 import { filtersFor, byId as filterById } from '../electron/filters.js';
 import { GameControlsModal, usesOwn } from './Controls';
 import { useRef, useLayoutEffect } from 'react';
@@ -75,7 +75,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
   };
   const play = async () => {
     setBusy(true);
-    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save, disc, filter: filter === 'none' ? null : filter }); onLaunched && onLaunched(); }
+    try { await window.soplo.game.launch({ sys, game: { id: game.id, title: game.title }, version, mode, save, disc, filter: filter === 'none' ? null : filter, ...(isMobile() ? { mode: 'full' } : {}) }); onLaunched && onLaunched(); }
     catch (e) { onToast(e.message, true); }
     setBusy(false);
   };
@@ -176,10 +176,10 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
         <div className="jp-foot">
           <DesktopHint sys={sys} compact />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <div className="seg" style={{ flex: '1 1 250px' }}>
+            {!isMobile() && <div className="seg" style={{ flex: '1 1 250px' }}>
               <button className={`seg-btn ${mode === 'full' ? 'on' : ''}`} onClick={() => pickMode('full')}><Maximize size={14} /> Pantalla completa</button>
               <button className={`seg-btn ${mode === 'window' ? 'on' : ''}`} onClick={() => pickMode('window')}><AppWindow size={14} /> En ventana</button>
-            </div>
+            </div>}
             <button className="btn btn-secondary btn-md" onClick={() => setCtl(true)} title={ownCtl ? 'Este juego usa controles propios' : 'Este juego usa los controles globales de la consola'}><Gamepad2 size={15} /> {ownCtl ? 'Propios' : 'Globales'}</button>
           </div>
           {filters.length > 0 && <label className="filter-pick">
@@ -190,7 +190,7 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
             </select>
             <small className="muted">{filter !== 'none' ? (filterById(filter) || {}).desc : 'Para toda la consola'}</small>
           </label>}
-          {mode === 'window' && <p className="muted">{isWeb() ? 'Se juega en un recuadro que puedes estirar desde la esquina.' : 'La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.'}</p>}
+          {mode === 'window' && !isMobile() && <p className="muted">{isWeb() ? 'Se juega en un recuadro que puedes estirar desde la esquina.' : 'La ventana se puede estirar a tu gusto; Soplo recuerda su tamaño para este juego.'}</p>}
           {prog && !prog.done && !prog.error ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="bar"><i style={{ width: `${prog.total ? Math.min(100, (prog.got / prog.total) * 100) : 5}%` }} /></div>

@@ -333,3 +333,41 @@ html.embed .sidebar-footer{display:none}
 .chip-pic .pics img+img{height:23px;margin-left:-6px}
 .chip-pic.on{border-color:var(--accent);background:var(--accent-glow);color:var(--text-0)}
 .chip-pic.on svg{color:var(--accent)}
+
+/* ── Móvil (y la app de Android) ── */
+.mbar,.nav-scrim{display:none}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  .body{flex-direction:column}
+  .mbar{display:flex;align-items:center;gap:6px;height:52px;padding:0 8px;background:var(--bg-0);border-bottom:1px solid var(--border);flex-shrink:0}
+  .mbar-btn{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border:0;background:none;border-radius:10px;color:var(--text-0)}
+  .mbar-btn:active{background:var(--bg-3)}
+  .mbar-title{font-family:var(--font-d);font-size:20px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:600;width:min(300px,84vw);transform:translateX(-102%);transition:transform .25s cubic-bezier(.4,0,.2,1);box-shadow:8px 0 40px rgba(0,0,0,.5)}
+  .sidebar.open{transform:none}
+  .nav-scrim{display:block;position:fixed;inset:0;z-index:590;background:rgba(0,0,0,.5);animation:fadeIn .2s ease}
+  .nav-item{min-height:42px}
+  .page{padding:16px 14px}
+  .page-header{gap:10px;margin-bottom:14px}
+  .page-header h1,.page-title{font-size:28px}
+  .page-actions{width:100%;gap:8px}
+  .page-actions .search{flex:1 1 100%;width:auto}
+  .page-actions .select{flex:1 1 40%;min-width:0}
+  .consoles{grid-template-columns:1fr;gap:12px}
+  .console-card{min-height:140px;padding:16px}
+  .carts{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 10px}
+  .list-row{grid-template-columns:40px minmax(0,1fr) 48px;gap:10px;padding:6px 8px}
+  .list-row>:nth-child(3),.list-row>:nth-child(4),.list-row>:nth-child(6){display:none}
+  .jp-overlay{inset:0}
+  .jp-panel{top:0;width:100vw;border-left:0;overflow-y:auto}
+  .jp-body{flex:none;overflow:visible}
+  .jp-foot{position:sticky;bottom:0;z-index:2}
+  .jp-sec{padding:12px 16px 0}
+  .jp-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .hint{flex-wrap:wrap;gap:10px;padding:10px 12px;font-size:12.5px}
+  .hint>div{flex:1 1 200px}
+  .typed{font-size:32px;padding:14px 22px}
+  .chip-pic{height:34px;font-size:12px}
+  .player-bar{padding:4px 8px}
+  .player-btn[data-act="full"]{display:none}
+}
+@media (max-height:500px) and (pointer:coarse){ .jp-foot{position:static} .jp-hero{height:120px} .jp-hero .box{height:110px} }

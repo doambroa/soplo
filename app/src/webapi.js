@@ -1,7 +1,7 @@
 // Soplo en el navegador: la misma interfaz que la app de escritorio, pero en lugar de RetroArch juega con
 // EmulatorJS dentro de la página. Este fichero imita window.soplo (lo que en escritorio da Electron).
 import B from '../electron/buttons.js';
-import { openPlayer, saveBase, stateGet, stateDel, STATE_AUTO, STATE_SLOT, THUMB_AUTO, WHEN_AUTO } from './player';
+import { closePlayer, openPlayer, saveBase, stateGet, stateDel, STATE_AUTO, STATE_SLOT, THUMB_AUTO, WHEN_AUTO } from './player';
 
 const API = new URL('../api.php', document.baseURI).toString();   // la web vive en /soplo/web/
 const LS = {
@@ -10,6 +10,7 @@ const LS = {
 };
 // Dentro de GameVault (apps de Windows/Android) llega el token de la cuenta en el #t=… de la dirección
 (() => { const m = location.hash.match(/[#&]t=([^&]+)/); if (m) { LS.set('token', decodeURIComponent(m[1])); const rest = location.hash.slice(1).split('&').filter(p => p && !p.startsWith('t=')).join('&'); history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } })();
+window.__soploClosePlayer = () => closePlayer();
 const listeners = {};
 const emit = (ch, d) => (listeners[ch] || []).forEach(f => f(d));
 const on = (ch) => (fn) => { (listeners[ch] = listeners[ch] || []).push(fn); return () => { listeners[ch] = listeners[ch].filter(f => f !== fn); }; };

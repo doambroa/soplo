@@ -53,6 +53,14 @@ cd app
 node scripts/build-web.js <carpeta data de EmulatorJS>   # genera app/web-dist → htdocs/soplo/web
 ```
 
+### App de Android
+
+`android/` es una app mínima (una WebView) que abre la web de Soplo de tu servidor: pantalla completa al jugar, mando físico o táctil, botón «atrás» que cierra el juego guardando, y exportar/importar partidas a Descargas/Soplo. Se compila sin Android Studio:
+
+```
+node android/build-apk.js     # → app/dist/Soplo-<versión>.apk (la clave de firma no se sube: SOPLO_KS)
+```
+
 ### Servidor
 
 1. Copia `server/` a `C:\xampp\htdocs\soplo\` junto con `data/catalog.json`, `media/` y `emus/`.

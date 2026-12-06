@@ -83,11 +83,20 @@ export const ratingTitle = (g) => g.rating == null ? '' : `Nota de la comunidad 
 export const favKey = (sys, id) => `${sys}/${id}`;
 // la app de escritorio, para las consolas que van justas en el navegador
 export const HEAVY = { n64: 'La Nintendo 64 va justa en el navegador: muchos juegos se ralentizan.', psx: 'La PlayStation va justa en el navegador, y cada disco (cientos de MB) se baja entero antes de empezar.' };
+// móvil (o la app de Android de Soplo): pantalla táctil, sin instalador de Windows
+export const isMobile = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+export const HEAVY_MOBILE = { n64: 'La Nintendo 64 va justa en el móvil: en la mayoría se ralentiza.', psx: 'La PlayStation depende mucho del móvil, y cada disco (cientos de MB) se baja entero: mejor con wifi.' };
 export const desktopUrl = () => new URL('../descargas/Soplo-Setup.exe', document.baseURI).toString();
 
 // En el navegador, las consolas que van justas recomiendan la app de escritorio
 export function DesktopHint({ sys, compact }) {
   if (!isWeb() || !HEAVY[sys]) return null;
+  if (isMobile()) return (
+    <div className={`hint ${compact ? 'compact' : ''}`} role="note">
+      <MonitorDown size={compact ? 16 : 20} />
+      <div><b>{HEAVY_MOBILE[sys]}</b> {compact ? '' : 'Va mucho mejor en la app de Soplo para Windows, en el PC.'}</div>
+    </div>
+  );
   return (
     <div className={`hint ${compact ? 'compact' : ''}`} role="note">
       <MonitorDown size={compact ? 16 : 20} />
