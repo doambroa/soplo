@@ -27,7 +27,7 @@ a{color:var(--cyan);text-decoration:none}
 .spin{animation:spin .8s linear infinite}
 
 /* Armazón */
-.shell{display:flex;flex-direction:column;height:100vh}
+.shell{display:flex;flex-direction:column;height:100vh;height:100dvh}
 .body{display:flex;flex:1;min-height:0}
 .main{flex:1;overflow-y:auto;overflow-x:hidden;background:var(--bg-1);min-width:0}
 .page{padding:28px 32px;animation:fadeIn .25s ease}
@@ -371,3 +371,6 @@ html.embed .sidebar-footer{display:none}
   .player-btn[data-act="full"]{display:none}
 }
 @media (max-height:500px) and (pointer:coarse){ .jp-foot{position:static} .jp-hero{height:120px} .jp-hero .box{height:110px} }
+/* rendimiento: los cartuchos y filas fuera de la pantalla no se pintan hasta que llegan */
+.carts .cart{content-visibility:auto;contain-intrinsic-size:auto 220px}
+.list-row{content-visibility:auto;contain-intrinsic-size:auto 56px}

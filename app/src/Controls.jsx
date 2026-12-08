@@ -55,7 +55,15 @@ export function ControlsEditor({ sys, value, base, onChange }) {
   );
 }
 
-const HOTKEYS = (
+// en el navegador no hay atajos de RetroArch: lo del emulador del navegador
+const HOTKEYS_WEB = (
+  <div className="hint"><Info size={16} /><div>
+    Dentro del juego: <span className="kbd">Esc</span> sale guardando dónde lo dejaste. En la barra de abajo del emulador tienes guardar y cargar partida,
+    exportar e importar el archivo de guardado, ajustes (filtros de pantalla incluidos) y pantalla completa.
+    Valen los mandos de Xbox, PlayStation y la mayoría de mandos USB o Bluetooth; en el móvil sale un mando táctil.
+  </div></div>
+);
+const HOTKEYS_DESK = (
   <div className="hint"><Info size={16} /><div>
     Dentro del juego: <span className="kbd">Esc</span> sale · <span className="kbd">F2</span> guarda · <span className="kbd">F4</span> carga ·
     <span className="kbd">F6</span>/<span className="kbd">F7</span> cambian de ranura · <span className="kbd">F11</span> pantalla completa · <span className="kbd">F1</span> menú.
@@ -90,7 +98,7 @@ export function ControlsPage() {
               <button className="btn btn-secondary btn-sm" onClick={() => save({})}><RotateCcw size={13} /> Volver a los de fábrica</button>
               {perGame > 0 && <span className="muted">{perGame} juego{perGame > 1 ? 's usan' : ' usa'} controles propios.</span>}
             </div>
-            {tab !== 'mame' && HOTKEYS}
+            {tab !== 'mame' && (isWeb() ? HOTKEYS_WEB : HOTKEYS_DESK)}
           </>}
       </div>
     </div>
@@ -138,7 +146,7 @@ export function GameControlsModal({ sys, game, onClose }) {
             <p className="muted">Este juego usa los controles globales de {SYSTEMS[sys].name}. Si los cambias aquí, cambian para todos los juegos que los usan.</p>
             <ControlsEditor sys={sys} value={general} base={{}} onChange={editGeneral} />
           </>)}
-          {HOTKEYS}
+          {isWeb() ? HOTKEYS_WEB : HOTKEYS_DESK}
         </div>
         <div className="modal-foot">
           {own && <button className="btn btn-secondary btn-md" onClick={() => editGame(JSON.parse(JSON.stringify(B.resolve(sys, controls.general, null))))}><RotateCcw size={14} /> Copiar de nuevo los globales</button>}

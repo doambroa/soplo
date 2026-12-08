@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback, useDeferredValue } from 'react';
 import { Menu, Minus, Square, X, Gamepad2, Settings, Home, Search, Download, Loader2, LogOut, FolderOpen, History, LayoutGrid, List, RefreshCw, Library, Check, WifiOff, Star, MonitorDown, Smartphone } from 'lucide-react';
 import GamePanel from './GamePanel';
 import Shelf from './Shelf';
 import { ControlsPage } from './Controls';
-import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch, score, ratingTitle, favKey, DesktopHint, desktopUrl } from './lib';
+import { isWeb, Flag, shownRegion, regionsOf, defaultVersion, fmtSize, fmtWhen, mediaUrl, hue, normSearch, score, ratingTitle, favKey, DesktopHint, desktopUrl, isMobile } from './lib';
 import { useGamepadNav } from './gamepad';
 
 const CONSOLES = [
@@ -72,7 +72,7 @@ function Cart({ sys, game, server, local, progress, selected, onOpen, offline, f
     <button className={`cart ${have ? 'have' : ''} ${!have && offline ? 'off' : ''} ${selected ? 'sel' : ''}`} onClick={() => onOpen(game)} data-nav title={isWeb() ? game.title : have ? `${game.title} · en este PC` : offline ? `${game.title} · sin conexión: no se puede bajar ahora` : game.title}>
       <span className="cart-body">
         <span className="cart-label" style={{ background: `linear-gradient(160deg,hsl(${h} 50% 38%),hsl(${(h + 40) % 360} 45% 18%))` }}>
-          {game.media?.box && imgOk ? <img src={mediaUrl(server, game._sys || sys, game.id, 'box')} alt="" loading="lazy" onError={() => setImgOk(false)} /> : <span className="ph">{game.title}</span>}
+          {game.media?.box && imgOk ? <img src={mediaUrl(server, game._sys || sys, game.id, 'box')} alt="" loading="lazy" decoding="async" onError={() => setImgOk(false)} /> : <span className="ph">{game.title}</span>}
           {!isWeb() && !have && !prog && <span className="dl-ico" title="Se descarga al jugar"><Download size={13} /></span>}
           {!isWeb() && have && <span className="dl-ico ok" title="En este PC"><Check size={13} /></span>}
           {fav && <span className="fav-ico" title="Favorito"><Star size={12} fill="currentColor" /></span>}
@@ -124,14 +124,20 @@ function useTypeSearch(q, setQ) {
   return st;
 }
 
+// título normalizado de cada juego, calculado una sola vez (la búsqueda va por cada tecla)
+const NORM = new WeakMap();
+const normTitle = (g) => { let n = NORM.get(g); if (n === undefined) { n = normSearch(g.title); NORM.set(g, n); } return n; };
+
 const SORTS = [['az', 'A–Z'], ['rating', 'Mejor valorados'], ['new', 'Más recientes'], ['old', 'Más antiguos']];
 const LSget = (k, d) => { try { const v = localStorage.getItem('soplo.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const LSset = (k, v) => { try { localStorage.setItem('soplo.' + k, JSON.stringify(v)); } catch (e) { /* nada */ } };
 
 function SystemPage({ sys, catalog, settings, setSettings, local, progress, selected, onOpen, onSystem, offline, prefs }) {
   const [q, setQ] = useState('');
+  const dq = useDeferredValue(q);   // la lista se filtra sin frenar lo que tecleas
   const typed = useTypeSearch(q, setQ);
-  const [limit, setLimit] = useState(120);
+  const STEP = isMobile() ? 60 : 120;   // cartuchos que se pintan de cada vez (menos en el móvil)
+  const [limit, setLimit] = useState(STEP);
   const showGB = settings.showGB; const only = settings.onlyDownloaded; const view = settings.view;
   const [genre, setGenre] = useState(() => LSget('genre:' + sys, ''));
   const [sort, setSort] = useState(() => LSget('sort', 'az'));
@@ -158,25 +164,25 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
     return g;
   }, [catalog, sys, showGB, gbcOnly, isFav ? prefs : null]);
   const list = useMemo(() => {
-    const nq = normSearch(q);
+    const nq = normSearch(dq);
     const l = all.filter(g => (!only || g.versions.some(v => local[`${g._sys}/${v.id}`])) && (!genre || (g.genres || []).includes(genre))
-      && (!nq || normSearch(g.title).includes(nq) || g.versions.some(v => v.mame && v.mame.includes(nq))));
+      && (!nq || normTitle(g).includes(nq) || g.versions.some(v => v.mame && v.mame.includes(nq))));
     const yr = (g) => parseInt(g.year, 10) || 0;
     if (sort === 'rating') l.sort((a, b) => score(b) - score(a));
     else if (sort === 'new') l.sort((a, b) => yr(b) - yr(a) || a.title.localeCompare(b.title, 'es'));
     else if (sort === 'old') l.sort((a, b) => (yr(a) || 9999) - (yr(b) || 9999) || a.title.localeCompare(b.title, 'es'));
     return l;
-  }, [all, q, only, local, genre, sort]);
+  }, [all, dq, only, local, genre, sort]);
   // géneros que hay en esta consola, con cuántos juegos
   const genres = useMemo(() => {
     const c = {}; for (const g of all) for (const x of g.genres || []) c[x] = (c[x] || 0) + 1;
     return Object.entries(c).sort((a, b) => b[1] - a[1]);
   }, [all]);
-  useEffect(() => { setLimit(120); }, [sys, q, only, showGB, gbcOnly, genre, sort]);
+  useEffect(() => { setLimit(STEP); }, [sys, q, only, showGB, gbcOnly, genre, sort]);
   const nLocal = all.filter(g => g.versions.some(v => local[`${g._sys}/${v.id}`])).length;
   const name = isFav ? 'Favoritos' : CONSOLES.find(c => c.id === sys).name;
   const set = (p) => window.soplo.settings.set(p).then(setSettings);
-  const onScroll = (e) => { const el = e.target; if (el.scrollTop + el.clientHeight > el.scrollHeight - 800) setLimit(l => l + 120); };
+  const onScroll = (e) => { const el = e.target; if (el.scrollTop + el.clientHeight > el.scrollHeight - 800) setLimit(l => l + STEP); };
   useEffect(() => { const m = document.querySelector('.main'); m && m.addEventListener('scroll', onScroll); return () => m && m.removeEventListener('scroll', onScroll); }, []);
   return (
     <div className="page">
@@ -220,7 +226,7 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
             const have = g.versions.some(v => local[`${g._sys}/${v.id}`]);
             return (
               <button key={g._sys + g.id} className={`list-row ${!have && offline ? 'off' : ''}`} onClick={() => onOpen(g)} data-nav>
-                {g.media?.box ? <img src={mediaUrl(settings.server, g._sys, g.id, 'box')} alt="" loading="lazy" style={!have && offline ? { filter: 'grayscale(1)', opacity: .5 } : null} /> : <span />}
+                {g.media?.box ? <img src={mediaUrl(settings.server, g._sys, g.id, 'box')} alt="" loading="lazy" decoding="async" style={!have && offline ? { filter: 'grayscale(1)', opacity: .5 } : null} /> : <span />}
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(prefs[favKey(g._sys, g.id)] || {}).fav && !isFav && <Star size={11} fill="currentColor" className="fav-inline" />}{g.title} {g._sys !== sys && <span className="badge">{g._sys.toUpperCase()}</span>}</span>
                 <span style={{ display: 'flex', gap: 5 }}>{regionsOf(g).map(r => <Flag key={r} r={r} />)}</span>
                 <span className="muted list-genre">{(g.genres || []).slice(0, 2).join(' · ')}</span>

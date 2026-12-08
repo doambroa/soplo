@@ -11,7 +11,7 @@ function Spine({ g, server, have, onPick, offline }) {
   return (
     <button className={`spine ${!have && offline ? 'off' : ''} ${have ? 'have' : ''} ${g.media?.spine ? 'real' : ''}`} onClick={onPick} onFocus={onPick} data-nav title={g.title}
       style={{ background: `linear-gradient(180deg,hsl(${h} 45% 34%),hsl(${(h + 40) % 360} 40% 16%))` }}>
-      {g.media?.spine ? <img className="spine-real" src={mediaUrl(server, g._sys, g.id, 'spine')} alt="" /> : (<>
+      {g.media?.spine ? <img className="spine-real" src={mediaUrl(server, g._sys, g.id, 'spine')} alt="" loading="lazy" decoding="async" /> : (<>
         {img && <span className="spine-art" style={{ backgroundImage: `url("${img}")` }} />}
         <span className="spine-band" />
         <span className="spine-title">{g.title}</span>
