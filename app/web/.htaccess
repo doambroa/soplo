@@ -3,4 +3,8 @@ DirectoryIndex index.html
   <FilesMatch "\.(data|wasm)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
+  # la app en sí: el navegador pregunta siempre si hay versión nueva (con ETag, si no cambió no se descarga)
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>

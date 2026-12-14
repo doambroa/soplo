@@ -8,14 +8,15 @@ const out = path.join(root, 'web-dist');
 const ejsData = process.argv[2];
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
+const V = require('../package.json').version;
 fs.writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Soplo</title><link rel="icon" href="consolas/n64.webp"><link rel="stylesheet" href="app.css"></head>
-<body><div id="root"></div><script src="app.js"></script></body></html>
+<title>Soplo</title><link rel="icon" href="consolas/n64.webp"><link rel="stylesheet" href="app.css?v=${V}"></head>
+<body><div id="root"></div><script src="app.js?v=${V}"></script></body></html>
 `);
 esbuild.buildSync({
   entryPoints: [path.join(root, 'src', 'index.jsx')], bundle: true, minify: true, outfile: path.join(out, 'app.js'),
-  loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, target: 'es2019', logLevel: 'warning',
+  loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', __SOPLO_V__: JSON.stringify(V) }, target: 'es2019', logLevel: 'warning',
 });
 fs.cpSync(path.join(root, 'assets', 'consolas'), path.join(out, 'consolas'), { recursive: true });
 fs.copyFileSync(path.join(root, 'web', 'player.html'), path.join(out, 'player.html'));

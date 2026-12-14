@@ -120,7 +120,7 @@ export async function openPlayer(o) {
   };
 
   const frame = overlay.querySelector('iframe');
-  frame.src = new URL('player.html', document.baseURI).toString();
+  frame.src = new URL('player.html' + (typeof __SOPLO_V__ !== 'undefined' ? '?v=' + __SOPLO_V__ : ''), document.baseURI).toString();
   const close = async (fast) => {
     if (!current) return;
     const ejs = frame.contentWindow && frame.contentWindow.EJS_emulator;
