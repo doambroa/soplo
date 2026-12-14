@@ -194,7 +194,7 @@ switch ($action) {
       // MAME: el set, sus dependencias (padre/BIOS) y sus CHD van como ficheros sueltos
       $want = (string)($_GET['f'] ?? '');
       $ok = in_array($want, $v['files'], true);
-      foreach ($v['deps'] ?? [] as $d) if ($want === "$d.zip") $ok = true;
+      foreach (array_merge($v['deps'] ?? [], $v['webDeps'] ?? []) as $d) if ($want === "$d.zip") $ok = true;
       if (!$ok) out(['error' => 'Fichero no válido'], 400);
       $p = safeJoin($ROMS . '/' . trim((string)($cfg['mame_roms'] ?? 'MAME/MAMEUI/ROMs'), '/'), $want);
       if (!$p) out(['error' => 'No encuentro el fichero en el disco'], 404);

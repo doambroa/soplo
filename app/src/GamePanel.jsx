@@ -35,7 +35,11 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
   const list = useMemo(() => versionsIn(game, side), [game, side]);
   const [vid, setVid] = useState(() => {
     const v = pref.versionId && game.versions.find(x => x.id === pref.versionId);
-    return v && list.includes(v) ? v.id : defaultVersion(game, side).id;
+    if (v && list.includes(v)) return v.id;
+    // en el navegador, en MAME, mejor una versión que FBNeo sepa mover
+    const d = defaultVersion(game, side);
+    if (isWeb() && sys === 'mame' && d.web === false) { const w = list.find(x => x.web) || game.versions.find(x => x.web); if (w) return w.id; }
+    return d.id;
   });
   const version = game.versions.find(v => v.id === vid) || list[0] || game.versions[0];
   const [mode, setMode] = useState(pref.mode || 'full');
@@ -201,6 +205,11 @@ export default function GamePanel({ sys, game, server, local, progress, prefs, o
               <div className="bar"><i style={{ width: `${emuP.total ? (emuP.got / emuP.total) * 100 : 100}%` }} /></div>
               <span className="muted">{emuP.phase === 'extract' ? 'Preparando el emulador…' : `Bajando el emulador (solo la primera vez)… ${fmtSize(emuP.got)} de ${fmtSize(emuP.total)}`}</span>
             </div>
+          ) : isWeb() && sys === 'mame' && version.web === false ? (
+            <div className="hint compact" role="note"><Info size={16} /><div>
+              <b>Esta versión no funciona en el navegador:</b> {version.webWhy || 'FBNeo no la reconoce'}.{' '}
+              {game.versions.some(x => x.web) ? 'Prueba otra versión de las de arriba, o juégala en la app de Soplo para Windows (va con MAME).' : 'En la app de Soplo para Windows sí funciona (va con MAME).'}
+            </div></div>
           ) : isLocal ? (
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn btn-primary btn-lg" style={{ flex: 1 }} onClick={play} disabled={busy || running} autoFocus>

@@ -78,6 +78,7 @@ python3 tools/finalize.py ...       # junta todo en data/catalog.json
 python3 tools/match_meta.py ...     # géneros y notas (LaunchBox), una vez
 python3 tools/mark_cgb.py ...       # exclusivos de Game Boy Color (cabecera de la ROM)
 python3 tools/build_psx.py ...      # PlayStation: CHD con nombres de Redump, ediciones agrupadas con retool + LaunchBox
+python3 tools/mark_fbneo.py ...     # MAME en el navegador: qué sets mueve FBNeo (DAT de FBNeo + CRC de tus .zip) y qué padre/BIOS necesitan
 ```
 
 ### Compilar la app

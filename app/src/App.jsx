@@ -145,6 +145,8 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
   const pickSort = (x) => { setSort(x); LSset('sort', x); };
   const isFav = sys === 'fav';
   const [gbcOnly, setGbcOnly] = useState(() => LSget('gbcOnly', false));
+  // en el navegador, MAME enseña de serie solo lo que FBNeo puede mover
+  const [webOnly, setWebOnly] = useState(() => LSget('mameWebOnly', true));
   const all = useMemo(() => {
     if (isFav) {
       const out = [];
@@ -157,12 +159,13 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
       if (gbcOnly) g = g.filter(x => x.gbcOnly);
       g.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     }
+    if (sys === 'mame' && isWeb() && webOnly) g = g.filter(x => x.versions.some(v => v.web));
     if (sys === 'gba' && showGB) {
       g = g.concat((catalog.systems.gb || []).map(x => ({ ...x, _sys: 'gb' })), (catalog.systems.gbc || []).map(x => ({ ...x, _sys: 'gbc' })));
       g.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     }
     return g;
-  }, [catalog, sys, showGB, gbcOnly, isFav ? prefs : null]);
+  }, [catalog, sys, showGB, gbcOnly, webOnly, isFav ? prefs : null]);
   const list = useMemo(() => {
     const nq = normSearch(dq);
     const l = all.filter(g => (!only || g.versions.some(v => local[`${g._sys}/${v.id}`])) && (!genre || (g.genres || []).includes(genre))
@@ -191,6 +194,9 @@ function SystemPage({ sys, catalog, settings, setSettings, local, progress, sele
         <div className="page-actions">
           {sys === 'gba' && <button className={`chip-pic ${showGB ? 'on' : ''}`} aria-pressed={!!showGB} onClick={() => set({ showGB: !showGB })} title="Mezclar en la lista los juegos de Game Boy y Game Boy Color">
             <span className="pics"><img src="consolas/gbdmg.webp" alt="" /><img src="consolas/gbc.webp" alt="" /></span>Con los de Game Boy y Color{showGB && <Check size={13} />}
+          </button>}
+          {sys === 'mame' && isWeb() && <button className={`chip-pic ${webOnly ? 'on' : ''}`} aria-pressed={webOnly} onClick={() => { setWebOnly(!webOnly); LSset('mameWebOnly', !webOnly); }} title="En el navegador las recreativas van con FBNeo, que no tiene todos los juegos de MAME">
+            <span className="pics" style={{ padding: '0 4px' }}><Check size={16} /></span>Solo los que van en el navegador
           </button>}
           {sys === 'gb' && <button className={`chip-pic ${gbcOnly ? 'on' : ''}`} aria-pressed={gbcOnly} onClick={() => { setGbcOnly(!gbcOnly); LSset('gbcOnly', !gbcOnly); }} title="Solo los cartuchos que no funcionan en la Game Boy original">
             <span className="pics"><img src="consolas/gbc.webp" alt="" /></span>Exclusivos de Game Boy Color{gbcOnly && <Check size={13} />}

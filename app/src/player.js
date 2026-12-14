@@ -83,13 +83,13 @@ export async function openPlayer(o) {
 
   // qué cargar: la ROM (sacada del comprimido en el servidor si hace falta), y en MAME su padre y su BIOS
   const v = o.version;
-  let gameUrl, parentUrl = null, biosUrl = null;
+  let gameUrl, parentUrl = null, biosUrl = null, externalFiles = null;
   if (o.sys === 'mame') {
     gameUrl = o.romUrl('mame', v, `${v.mame}.zip`);
-    const deps = v.deps || [];
-    if (!v.parent && deps[0]) parentUrl = o.romUrl('mame', v, `${deps[0]}.zip`);
-    const bios = deps.find((d, i) => !( !v.parent && i === 0));
-    if (bios) biosUrl = o.romUrl('mame', v, `${bios}.zip`);
+    // el padre y la BIOS (neogeo, skns, pgm…) van tal cual, como .zip al lado del juego: FBNeo los busca así.
+    // (EmulatorJS los descomprimiría en ficheros sueltos y FBNeo no los encuentra)
+    const deps = v.webDeps || v.deps || [];
+    if (deps.length) externalFiles = Object.fromEntries(deps.map(d => [`/${d}.zip`, o.romUrl('mame', v, `${d}.zip`)]));
   } else if (v.discs) {
     // PS1: el disco elegido (en el navegador no se cambia de disco en marcha) y la BIOS del servidor
     const disc = v.discs.includes(o.disc) ? o.disc : v.discs[0];
@@ -113,7 +113,7 @@ export async function openPlayer(o) {
   });
 
   window.__soploPlayer = {
-    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, loadState, gameName: base, options: { ...COMMON, ...(OPTIONS[o.sys] || {}), ...(o.filter && filterById(o.filter) && filterById(o.filter).web ? { shader: filterById(o.filter).web } : {}) },
+    core: CORE[o.sys], gameUrl, parentUrl, biosUrl, externalFiles, loadState, gameName: base, options: { ...COMMON, ...(OPTIONS[o.sys] || {}), ...(o.filter && filterById(o.filter) && filterById(o.filter).web ? { shader: filterById(o.filter).web } : {}) },
     controls: ejsControls(o.sys, o.binds || {}, S.buttons || []), dataPath: new URL('ejs/', document.baseURI).toString(),
     onStart() { msg(''); },
     requestExit() { current && current.close(); },

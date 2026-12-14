@@ -44,7 +44,18 @@
   window.EJS_onGameStart = () => P.onStart(window.EJS_emulator);
   // Esc sale (guardando), como en la app de escritorio
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); P.requestExit(); } }, true);
+  // MAME: el padre y la BIOS (neogeo.zip, skns.zip…) se bajan antes y se le pasan ya en memoria; así quedan
+  // tal cual, como .zip al lado del juego (EmulatorJS, con una dirección, los guardaría vacíos o descomprimidos)
+  (async () => {
+    if (P.externalFiles) {
+      const files = {};
+      for (const [k, url] of Object.entries(P.externalFiles)) {
+        try { const r = await fetch(url, { credentials: 'same-origin' }); if (r.ok) files[k] = new Uint8Array(await r.arrayBuffer()); } catch (e) { /* sin ese fichero */ }
+      }
+      window.EJS_externalFiles = files;
+    }
+    const s = document.createElement('script'); s.src = 'ejs/loader.js'; document.body.appendChild(s);
+  })();
 </script>
-<script src="ejs/loader.js"></script>
 </body>
 </html>
